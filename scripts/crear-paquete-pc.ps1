@@ -38,6 +38,16 @@ Get-ChildItem -LiteralPath $source -Force | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $app -Recurse -Force
 }
 
+# Store administration is maintainer tooling and must not be shipped to users.
+$appRoot = [System.IO.Path]::GetFullPath($app).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+foreach ($privatePath in @('store/admin', 'store/admin.sh', 'store-admin.sh')) {
+    $candidate = [System.IO.Path]::GetFullPath((Join-Path $app $privatePath))
+    if (-not $candidate.StartsWith($appRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "La ruta privada sale de la carpeta de empaquetado: $candidate"
+    }
+    if (Test-Path -LiteralPath $candidate) { Remove-Item -LiteralPath $candidate -Recurse -Force }
+}
+
 $innerLauncher = Join-Path $app 'Iniciar-PS4-Manager-Tool.bat'
 if (-not (Test-Path -LiteralPath $innerLauncher -PathType Leaf)) {
     throw "Falta el BAT fuente: $innerLauncher"
@@ -72,7 +82,7 @@ if not exist "%INI%" (
 if /i "%~1"=="/server" goto php_server
 title PS4 Manager Tools AJ v$version - PC
 color 0B
-powershell.exe -NoProfile -Command "$c=New-Object Net.Sockets.TcpClient; try {$c.Connect('127.0.0.1',8080); exit 0} catch {exit 1} finally {$c.Dispose()}" >nul 2>&1
+powershell.exe -NoProfile -Command "`$c=New-Object Net.Sockets.TcpClient; try {`$c.Connect('127.0.0.1',8080); exit 0} catch {exit 1} finally {`$c.Dispose()}" >nul 2>&1
 if not errorlevel 1 (
   echo El puerto 8080 ya esta ocupado. Cierra el otro servidor PS4 Manager Tools AJ e intenta de nuevo.
   pause
@@ -85,7 +95,7 @@ echo Iniciando el servidor PHP local.
 echo La ventana del servidor permanecera abierta mientras uses la app.
 start "PS4 Manager Tools AJ - Servidor PHP" /D "%ROOT%" "%ComSpec%" /k ""%~f0" /server"
 for /L %%I in (1,1,30) do (
-  powershell.exe -NoProfile -Command "try {$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 'http://127.0.0.1:8080/'; if ($r.StatusCode -eq 200) {exit 0} else {exit 1}} catch {exit 1}" >nul 2>&1
+  powershell.exe -NoProfile -Command "try {`$r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 'http://127.0.0.1:8080/__health'; if (`$r.StatusCode -eq 200 -and `$r.Content -eq 'ok') {exit 0} else {exit 1}} catch {exit 1}" >nul 2>&1
   if not errorlevel 1 goto ready
   timeout /t 1 /nobreak >nul
 )

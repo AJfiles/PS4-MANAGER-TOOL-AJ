@@ -14,8 +14,8 @@
                 <i class="fa-solid fa-arrow-left text-gray-300"></i>
             </button>
             <div class="flex flex-col">
-                <h2 class="text-[18px] font-black tracking-tighter uppercase text-white leading-none">Inyectores</h2>
-                <span class="text-[9px] font-mono text-amber-400 tracking-widest mt-0.5">Gestor de Carga Pesada</span>
+                <h2 class="text-[15px] font-black tracking-tight uppercase text-white leading-tight">Transferencias PKG / Archivos</h2>
+                <span class="text-[9px] font-mono text-amber-400 tracking-widest mt-0.5">RPI · FTP manual</span>
             </div>
         </div>
         <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
@@ -119,7 +119,7 @@
         <div class="w-full bg-purple-900/20 border border-purple-500/30 rounded-xl p-3 flex gap-3 shrink-0 mb-1">
             <i class="fa-solid fa-image text-purple-400 mt-0.5"></i>
             <p class="text-[9px] text-purple-200 font-mono leading-relaxed">
-                ¿Buscas editar juegos? Guarda tus imágenes en la carpeta <b class="text-white">"user/portadas_custom"</b> para usarlas directamente desde el panel de Modding.
+                ¿Buscas cambiar carátulas? Guarda tus imágenes en la carpeta <b class="text-white">"user/portadas_custom"</b> para usarlas directamente desde el editor de carátulas.
             </p>
         </div>
 

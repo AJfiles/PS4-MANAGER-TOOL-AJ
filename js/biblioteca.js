@@ -8,6 +8,10 @@
 let listadoJuegos = [];
 let categoriasDinamicas = ['TODOS', 'JUEGOS', 'APPS'];
 let vistaModo = 'grid'; 
+let bibliotecaColumnas = (() => {
+    const stored = Number(localStorage.getItem('ghm_library_grid_columns') || 2);
+    return [2, 3, 4, 5].includes(stored) ? stored : 2;
+})();
 let index3DActivo = 0;
 let pillActiva = 'TODOS';
 let criterioOrdenGlobal = 'nombre_az'; 
@@ -85,6 +89,13 @@ function initBiblio() {
         searchInput.addEventListener('input', () => {
             index3DActivo = 0;
             recompilarTodo();
+        });
+    }
+    if (!window.__ghmLibraryColumnsEventsBound) {
+        window.__ghmLibraryColumnsEventsBound = true;
+        document.addEventListener('click', event => {
+            if (event.target?.closest?.('#btn-library-columns, #library-columns-menu')) return;
+            cerrarMenuColumnasBiblioteca();
         });
     }
     if (!window.__ghmLibraryCarouselKeysBound) {
@@ -565,6 +576,7 @@ function recompilarTodo() {
 
     const gridBox = document.getElementById('container-view-grid');
     const box3D = document.getElementById('container-view-3d');
+    bibliotecaAplicarColumnasGrid();
 
     if (vistaModo === 'grid') {
         if(gridBox) gridBox.classList.remove('hidden'); 
@@ -576,6 +588,44 @@ function recompilarTodo() {
         construirCoverflowDOMEstatico(visibles);
     }
 }
+
+function bibliotecaAplicarColumnasGrid() {
+    const columns = [2, 3, 4, 5].includes(Number(bibliotecaColumnas)) ? Number(bibliotecaColumnas) : 2;
+    const grid = document.getElementById('dom-grid-target');
+    const label = document.getElementById('library-columns-label');
+    if (grid) grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+    if (label) label.textContent = `Vista · ${columns} columnas`;
+    document.querySelectorAll('[data-library-columns]').forEach(button => {
+        const selected = Number(button.dataset.libraryColumns) === columns;
+        button.classList.toggle('bg-cyan-400/15', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+}
+
+window.toggleMenuColumnasBiblioteca = function () {
+    const menu = document.getElementById('library-columns-menu');
+    const button = document.getElementById('btn-library-columns');
+    if (!menu || !button) return;
+    const opening = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !opening);
+    button.setAttribute('aria-expanded', opening ? 'true' : 'false');
+};
+
+function cerrarMenuColumnasBiblioteca() {
+    const menu = document.getElementById('library-columns-menu');
+    const button = document.getElementById('btn-library-columns');
+    if (menu) menu.classList.add('hidden');
+    if (button) button.setAttribute('aria-expanded', 'false');
+}
+
+window.establecerColumnasBiblioteca = function (columns) {
+    const selected = Number(columns);
+    if (![2, 3, 4, 5].includes(selected)) return;
+    bibliotecaColumnas = selected;
+    localStorage.setItem('ghm_library_grid_columns', String(selected));
+    cerrarMenuColumnasBiblioteca();
+    bibliotecaAplicarColumnasGrid();
+};
 
 function renderizarGridDOM(visibles) {
     const gridDom = document.getElementById('dom-grid-target');
@@ -1127,6 +1177,12 @@ function abrirOpcionesJuegoDirecto(id) {
     const status = document.getElementById('panel-game-install-status');
     const location = document.getElementById('panel-game-storage-location');
     const installedTools = document.getElementById('library-installed-tools');
+    const carouselTools = document.getElementById('library-carousel-tools');
+    document.querySelectorAll('[data-library-launch-feedback]').forEach(feedback => { feedback.textContent = ''; });
+    document.querySelectorAll('[data-library-launch-button]').forEach(button => {
+        button.dataset.libraryLaunchUnavailable = juegoSeleccionadoLocal.installed !== true ? 'true' : 'false';
+        button.disabled = juegoSeleccionadoLocal.installed !== true;
+    });
     if (location) {
         const places = Array.isArray(juegoSeleccionadoLocal.storage_locations) ? juegoSeleccionadoLocal.storage_locations : [];
         location.textContent = places.length
@@ -1134,6 +1190,7 @@ function abrirOpcionesJuegoDirecto(id) {
             : (juegoSeleccionadoLocal.installed === false ? 'Sin instalación activa' : 'Ubicación sin verificar');
     }
     if (installedTools) installedTools.classList.toggle('hidden', juegoSeleccionadoLocal.installed !== true);
+    if (carouselTools) carouselTools.classList.toggle('hidden', juegoSeleccionadoLocal.installed !== true);
     if (status) {
         status.textContent = juegoSeleccionadoLocal.installed === true ? 'Instalado en PS4' : juegoSeleccionadoLocal.installed === false ? 'No instalado en PS4' : 'Estado no confirmado por FTP';
         status.className = `text-[9px] font-bold ${juegoSeleccionadoLocal.installed === true ? 'text-emerald-300' : juegoSeleccionadoLocal.installed === false ? 'text-rose-300' : 'text-amber-200'}`;

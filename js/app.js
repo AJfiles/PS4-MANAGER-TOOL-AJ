@@ -1262,7 +1262,7 @@ window.ps5Notification = sysNotification;
 let resultadosBusquedaGlobal = [];
 const modulosBusquedaGlobal = [
     ['Biblioteca', 'Juegos, iconos y capturas', 'biblioteca'], ['Explorador FTP', 'Archivos de la consola', 'explorador'],
-    ['Transferencias', 'Subidas y Remote Package Installer', 'transferir'], ['Modding', 'Portadas y respaldos', 'modding'],
+    ['Transferencias PKG/Archivos', 'Subidas FTP y Remote Package Installer', 'transferir'], ['Cambio de carátulas/portada - juegos/apps', 'Carátulas y respaldos de juegos y apps', 'modding'],
     ['Game Mods', 'Mods compatibles', 'mods'], ['Plugins', 'Asignaciones plugins.ini', 'plugins'],
     ['Payloads', 'BinLoader GoldHEN', 'payloads'], ['Ventilador', 'Control por firmware compatible', 'coolers'], ['Desactivar actualizaciones Sistema/Apps', 'Protección o permiso de actualizaciones', 'actualizaciones-fw'], ['Ajustes', 'Preferencias y actualización', 'ajustes'],
     ['Organizar Apps', 'Ocultar apps del sistema y agrupar aplicaciones', 'organizador-apps'],

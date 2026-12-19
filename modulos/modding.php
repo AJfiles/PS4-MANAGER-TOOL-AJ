@@ -62,8 +62,8 @@ if (is_dir($carpeta_vieja)) {
                 <i class="fa-solid fa-arrow-left text-gray-300"></i>
             </button>
             <div class="flex flex-col">
-                <h2 class="text-[18px] font-black tracking-tighter uppercase text-white leading-none">Centro de Modding</h2>
-                <span class="text-[9px] font-mono text-purple-400 tracking-widest mt-0.5">Inyector de Portadas</span>
+                <h2 class="text-[15px] font-black tracking-tight uppercase text-white leading-tight">Cambio de carátulas / portada</h2>
+                <span class="text-[9px] font-mono text-purple-400 tracking-widest mt-0.5">Juegos y apps</span>
             </div>
         </div>
         <div class="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
@@ -114,7 +114,7 @@ if (is_dir($carpeta_vieja)) {
             </div>
 
             <div class="flex flex-col gap-2 shrink-0">
-                <span class="text-[9px] font-black uppercase tracking-widest text-gray-500 pl-2">Controles de Modding:</span>
+                <span class="text-[9px] font-black uppercase tracking-widest text-gray-500 pl-2">Herramientas de carátulas:</span>
                 
                 <div class="grid grid-cols-3 gap-2 h-20">
                     <button onclick="respaldarPortadaActual()" class="flex flex-col items-center justify-center rounded-[1.5rem] bg-[#111827] border border-white/5 active:scale-95 transition-all shadow-lg hover:border-emerald-500/30 group p-1">

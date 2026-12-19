@@ -12,6 +12,15 @@ if (strcasecmp($uriPath, '/api/request_guard.php') === 0) {
 }
 if (preg_match('#^/api(?:/|$)#i', $uriPath)) require_once __DIR__ . '/api/request_guard.php';
 
+// Lightweight readiness probe for the portable Windows launcher. Requesting
+// the full UI can time out while PHP and the filesystem cache are warming up.
+if ($uriPath === '/__health') {
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    echo "ok";
+    exit;
+}
+
 if (preg_match('#^/user(?:/|$)#i', $uriPath)) {
     // Solo imágenes de caché se sirven al navegador. PKG se entrega mediante
     // api/rpi_file.php, que valida el nombre y nunca lista la carpeta privada.

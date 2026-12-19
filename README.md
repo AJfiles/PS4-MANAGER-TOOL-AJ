@@ -2,7 +2,7 @@
   <img src="js/icon-512.png" width="176" alt="Icono de PS4 Manager Tools AJ">
 </p>
 
-<h1 align="center">🎮 PS4 Manager Tools AJ 4.5.23</h1>
+<h1 align="center">🎮 PS4 Manager Tools AJ 4.5.24</h1>
 <p align="center"><strong>Tu PS4, administrada desde tu red local.</strong><br>Consulta y organiza tu consola con GoldHEN desde la APK Android o Windows.</p>
 
 <p align="center">
@@ -20,13 +20,13 @@ La conexión con la consola se realiza por la red local. No necesitas cuenta ni 
 
 | Plataforma | Descarga o instalación | Inicio rápido |
 | --- | --- | --- |
-| **📦 Android · APK** | [Descargar APK 4.5.23](https://github.com/AJfiles/PS4-MANAGER-TOOL-AJ/releases/download/v4.5.23/PS4_Manager_Tools_AJ_v4.5.23.APK) | Instálala y abre **PS4 Manager Tools AJ**. No necesitas Termux. |
-| **🖥️ Windows · PC** | [Descargar paquete PC 4.5.23](https://github.com/AJfiles/PS4-MANAGER-TOOL-AJ/releases/download/v4.5.23/PS4-Manager-Tools-AJ-PC-v4.5.23.zip) | Descomprime y ejecuta `Iniciar-PS4-Manager-Tool.bat`. |
+| **📦 Android · APK** | [Descargar APK 4.5.24](https://github.com/AJfiles/PS4-MANAGER-TOOL-AJ/releases/download/v4.5.24/PS4_Manager_Tools_AJ_v4.5.24.APK) | Instálala y abre **PS4 Manager Tools AJ**. No necesitas Termux. |
+| **🖥️ Windows · PC** | [Descargar paquete PC 4.5.24](https://github.com/AJfiles/PS4-MANAGER-TOOL-AJ/releases/download/v4.5.24/PS4-Manager-Tools-AJ-PC-v4.5.24.zip) | Descomprime y ejecuta `Iniciar-PS4-Manager-Tool.bat`. |
 | **📱 Android · Termux (alternativa heredada)** | [Código de instalación](https://github.com/AJfiles/PS4-MANAGER-TOOL-AJ) | Disponible para instalaciones existentes; el desarrollo y las descargas recomendadas se centran en APK y PC. |
 
 Consulta [todos los Releases](https://github.com/AJfiles/PS4-MANAGER-TOOL-AJ/releases), sus notas de versión y el archivo de hashes SHA-256.
 
-La rama `main`, el APK Android y el paquete PC corresponden a 4.5.23. Para nuevas instalaciones, usa la APK en Android o el paquete PC en Windows.
+La siguiente versión en preparación es 4.5.24; el APK y el paquete PC se publicarán cuando terminen las pruebas. Para nuevas instalaciones, usa la APK en Android o el paquete PC en Windows disponible en el Release vigente.
 
 ### Termux para instalaciones existentes
 
@@ -72,9 +72,9 @@ Descomprime el ZIP. Aparecerá una carpeta contenedora con dos elementos: la car
 | **Payloads** | Explorar payloads del Manager y de la consola, elegir un archivo local y enviarlo por BinLoader. |
 | **Ventilador** | Enviar opciones compatibles con firmware incluido tras confirmar el aviso de riesgo y verificar la versión de PS4. |
 | **Desactivar actualizaciones Sistema/Apps** | Bloquear o permitir actualizaciones mediante payloads por firmware, con aviso de compatibilidad parcial y confirmación reforzada para habilitarlas. |
-| **Transferencias** | Subir archivos por FTP o enviar PKG a RPI compatible; revisar velocidad/tiempo en FTP y el registro de RPI. |
+| **Transferencias PKG / Archivos** | Subir archivos por FTP o enviar PKG a RPI compatible; revisar velocidad/tiempo en FTP y el registro de RPI. |
 | **Explorador FTP** | Navegar, descargar y subir elementos, sujeto a los permisos que conceda el FTP de GoldHEN. |
-| **Modding y AFR** | Gestionar recursos y portadas de juegos, e instalar los archivos de mod compatibles incluidos. |
+| **Cambio de carátulas / portada - juegos/apps** | Gestionar recursos y portadas de juegos y aplicaciones, e instalar los archivos de mod compatibles incluidos. |
 | **Respaldo** | Exportar y restaurar configuraciones y recursos admitidos por el módulo. |
 | **Ajustes** | Elegir idioma, sonido, apariencia, animaciones y vista; consultar y aplicar actualizaciones de la app. |
 

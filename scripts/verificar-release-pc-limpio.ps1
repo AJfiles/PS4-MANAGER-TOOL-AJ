@@ -22,6 +22,12 @@ if ($topEntries.Count -ne 2 -or @($topEntries | Where-Object { $_.Name -notin @(
     throw 'La carpeta contenedora solo puede incluir la carpeta PS4-Manager-Tools-AJ-PC y su BAT.'
 }
 $release = $appDir
+$privateStorePaths = @('store/admin', 'store/admin.sh', 'store-admin.sh')
+foreach ($privatePath in $privateStorePaths) {
+    if (Test-Path -LiteralPath (Join-Path $release $privatePath)) {
+        throw "El paquete PC no debe incluir administraciÃ³n privada de Store: $privatePath"
+    }
+}
 $userDir = Join-Path $release 'user'
 if (-not (Test-Path -LiteralPath $userDir -PathType Container)) {
     throw "Falta el directorio runtime user: $userDir"

@@ -18,6 +18,8 @@ let caCooldownTimer = 0;
 let caPendingSwitch = null;
 let caSwitchCountdownTimer = 0;
 let caPendingLibraryLaunch = null;
+let caLibraryDirectLaunchBusy = false;
+let caLibraryProfileChoiceResolve = null;
 
 function caShowSwitchPrompt(activeApp, targetApp, userId) {
     const modal = document.getElementById('modal-cambio-app-protegido');
@@ -235,40 +237,44 @@ async function controlAppsInit() {
 }
 window.controlAppsInit = controlAppsInit;
 
-async function controlAppsCargarPerfiles() {
+async function controlAppsCargarPerfiles(providedData = null) {
     const { ip, port } = caGetConnection();
     const select = document.getElementById('ca-launch-user');
     const status = document.getElementById('ca-launch-user-status');
-    if (!ip || !select) return;
+    if (!ip || !select) return null;
 
     try {
-        const form = new FormData();
-        form.append('action', 'user_profiles');
-        form.append('host_ip', ip);
-        form.append('port', String(port));
-        form.append('request_id', `ca_users_${Date.now()}`);
-        let data;
-        const response = await fetch('api/app_control_api.php', { method: 'POST', body: form, cache: 'no-store' });
-        if (typeof response.text === 'function') {
-            const raw = await response.text();
-            try { data = JSON.parse(raw); }
-            catch (_) { throw new Error(caInvalidResponseMessage(response, raw)); }
-        } else {
-            data = await response.json();
+        let data = providedData;
+        let response = null;
+        if (!data) {
+            const form = new FormData();
+            form.append('action', 'user_profiles');
+            form.append('host_ip', ip);
+            form.append('port', String(port));
+            form.append('request_id', `ca_users_${Date.now()}`);
+            response = await fetch('api/app_control_api.php', { method: 'POST', body: form, cache: 'no-store' });
+            if (typeof response.text === 'function') {
+                const raw = await response.text();
+                try { data = JSON.parse(raw); }
+                catch (_) { throw new Error(caInvalidResponseMessage(response, raw)); }
+            } else {
+                data = await response.json();
+            }
         }
-        if (!response.ok || !data || typeof data !== 'object') {
-            throw new Error(data?.message || `HTTP ${response.status} al leer los perfiles.`);
+        if ((response && !response.ok) || !data || typeof data !== 'object') {
+            throw new Error(data?.message || `HTTP ${response?.status || 0} al leer los perfiles.`);
         }
         if (data.status !== 'success' || !Array.isArray(data.users)) {
             caVerifiedLaunchUsers = new Set();
             select.replaceChildren(new Option('No hay perfiles verificados', ''));
             if (status) status.textContent = data.message || 'Inicia el servicio para consultar perfiles.';
             controlAppsActualizarDisponibilidadLanzamiento();
-            return;
+            return null;
         }
 
         const activeId = String(data.active_user_id || '');
-        const previousUser = String(select.value || '');
+        const savedUser = localStorage.getItem('ghm_app_control_selected_profile') || '';
+        const previousUser = String(select.value || savedUser || '');
         const entries = data.users.filter(user => user && /^\d+$/.test(String(user.id || '')));
         caVerifiedLaunchUsers = new Set(entries.filter(user => user.logged_in === true).map(user => String(user.id)));
         select.replaceChildren(new Option(entries.length ? 'Selecciona un perfil' : 'No se encontraron perfiles locales', ''));
@@ -287,13 +293,169 @@ async function controlAppsCargarPerfiles() {
             : `Perfiles locales encontrados: ${entries.length}. UserService no confirmó la sesión; abrir apps está deshabilitado.`;
         if (status) status.textContent = profileMessage;
         controlAppsActualizarDisponibilidadLanzamiento();
+        return data;
     } catch (error) {
         caVerifiedLaunchUsers = new Set();
         if (status) status.textContent = error?.message || 'No se pudieron consultar los perfiles.';
         controlAppsActualizarDisponibilidadLanzamiento();
+        return null;
     }
 }
 window.controlAppsCargarPerfiles = controlAppsCargarPerfiles;
+
+function caLibrarySetLaunchFeedback(message, state = 'info') {
+    const classes = {
+        info: 'text-gray-300', success: 'text-emerald-300', warning: 'text-amber-300', error: 'text-rose-300'
+    };
+    document.querySelectorAll('[data-library-launch-feedback]').forEach(node => {
+        node.textContent = String(message || '');
+        node.className = `min-h-4 text-center text-[8px] ${classes[state] || classes.info}`;
+    });
+    document.querySelectorAll('[data-library-launch-button]').forEach(button => {
+        button.disabled = caLibraryDirectLaunchBusy || button.dataset.libraryLaunchUnavailable === 'true';
+    });
+}
+
+async function caLibraryRequest(action, extra = {}) {
+    const { ip, port } = caGetConnection();
+    if (!ip) throw new Error('Configura la IP de la PS4 antes de abrir una app.');
+    const form = new FormData();
+    form.append('action', action);
+    form.append('host_ip', ip);
+    form.append('port', String(port));
+    form.append('request_id', `library_${action}_${Date.now()}`);
+    Object.entries(extra).forEach(([key, value]) => form.append(key, String(value)));
+    const response = await fetch('api/app_control_api.php', { method: 'POST', body: form, cache: 'no-store' });
+    const raw = await response.text();
+    let data;
+    try { data = JSON.parse(raw); }
+    catch (_) { throw new Error(caInvalidResponseMessage(response, raw)); }
+    if (!response.ok && data.status !== 'sent_unconfirmed') throw new Error(data.message || `Error HTTP ${response.status} en ${action}.`);
+    return data;
+}
+
+function caLibraryChooseProfile(profiles, titleName) {
+    const modal = document.getElementById('modal-library-profile-choice');
+    const select = document.getElementById('library-profile-choice-select');
+    const description = document.getElementById('library-profile-choice-description');
+    if (!modal || !select) return Promise.resolve(null);
+    const logged = profiles.filter(profile => profile && profile.logged_in === true && /^\d+$/.test(String(profile.id || '')));
+    if (!logged.length) return Promise.resolve(null);
+    select.replaceChildren(...logged.map(profile => new Option(`${String(profile.name || `Perfil ${profile.id}`)} · ${profile.active ? 'activo' : 'sesión iniciada'}`, String(profile.id))));
+    const saved = localStorage.getItem('ghm_app_control_selected_profile') || '';
+    if (logged.some(profile => String(profile.id) === saved)) select.value = saved;
+    if (description) description.textContent = `Hay ${logged.length} perfiles con sesión verificada. Elige con cuál intentar abrir ${titleName}.`;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    return new Promise(resolve => { caLibraryProfileChoiceResolve = resolve; });
+}
+
+window.resolverPerfilDeLanzamientoBiblioteca = function (profileId = null) {
+    if (!caLibraryProfileChoiceResolve) return;
+    const modal = document.getElementById('modal-library-profile-choice');
+    const select = document.getElementById('library-profile-choice-select');
+    const remember = document.getElementById('library-profile-choice-remember');
+    const id = profileId === null ? (select?.value || '') : String(profileId || '');
+    const selected = id && caVerifiedLaunchUsers.has(id) ? id : '';
+    if (selected && remember?.checked) localStorage.setItem('ghm_app_control_selected_profile', selected);
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+    const resolve = caLibraryProfileChoiceResolve;
+    caLibraryProfileChoiceResolve = null;
+    resolve(selected || null);
+};
+
+window.abrirJuegoDesdeBiblioteca = async function (game) {
+    if (caLibraryDirectLaunchBusy) return;
+    const titleId = String(game?.id || '').toUpperCase();
+    const titleName = String(game?.nombre || game?.name || titleId || 'app');
+    if (!game || game.installed !== true || !/^[A-Z0-9._-]{4,16}$/.test(titleId)) {
+        caLibrarySetLaunchFeedback('No se confirmó que esta app esté instalada. Actualiza Biblioteca e inténtalo de nuevo.', 'warning');
+        return;
+    }
+    if (Date.now() < caCooldownUntil) {
+        caLibrarySetLaunchFeedback(`Pausa de seguridad activa (${Math.ceil((caCooldownUntil - Date.now()) / 1000)} s).`, 'warning');
+        return;
+    }
+
+    caLibraryDirectLaunchBusy = true;
+    let feedbackState = 'info';
+    caLibrarySetLaunchFeedback(`Verificando servicio, instalación y perfil para ${titleName}…`);
+    try {
+        // El endpoint launch vuelve a verificar la instalación en la PS4 antes de enviar.
+        let service = await caLibraryRequest('service_status');
+        if (service.status !== 'success') throw new Error(service.message || 'No se pudo consultar el servicio de apertura.');
+        if (service.requires_helper_update) throw new Error('El servicio instalado necesita actualizarse. Reinicia la PS4 y vuelve a cargar el helper desde Control de Apps.');
+        const remaining = Number(service.daemon_info?.cooldown_remaining || 0);
+        if (remaining > 0) {
+            caSetCooldown(remaining);
+            throw new Error(`La pausa de seguridad del servicio sigue activa (${remaining} s).`);
+        }
+
+        if (!service.service_active) {
+            caLibrarySetLaunchFeedback(`Iniciando servicio y preparando ${titleName}…`);
+            const start = await caLibraryRequest('start_service');
+            if (start.status === 'sent_unconfirmed') throw new Error('El payload se envió, pero el servicio no confirmó que inició. No se reintentó; verifica la consola antes de volver a probar.');
+            if (start.status !== 'success' || start.service_active !== true) throw new Error(start.message || 'No se confirmó el inicio del servicio en la PS4.');
+            for (let seconds = 5; seconds > 0; seconds--) {
+                caLibrarySetLaunchFeedback(`Servicio iniciado. Abriendo ${titleName} en ${seconds} s…`);
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            service = await caLibraryRequest('service_status');
+            if (service.status !== 'success' || service.service_active !== true || service.requires_helper_update) {
+                throw new Error('El servicio dejó de responder durante la espera; no se envió la orden de apertura.');
+            }
+            const cooldownAfterStart = Number(service.daemon_info?.cooldown_remaining || 0);
+            if (cooldownAfterStart > 0) {
+                caSetCooldown(cooldownAfterStart);
+                throw new Error(`El servicio ya está activo, pero exige una pausa de ${cooldownAfterStart} s antes de otra acción.`);
+            }
+        }
+
+        const profileData = await caLibraryRequest('user_profiles');
+        if (profileData.status !== 'success' || profileData.login_state_known !== true || !Array.isArray(profileData.users)) {
+            throw new Error(profileData.message || 'UserService no confirmó qué perfiles tienen sesión iniciada. No se enviará la orden.');
+        }
+        const logged = profileData.users.filter(profile => profile?.logged_in === true && /^\d+$/.test(String(profile.id || '')));
+        if (!logged.length) throw new Error('No se encontró ningún perfil con sesión iniciada y verificada.');
+
+        await controlAppsCargarPerfiles(profileData);
+        let profileId;
+        if (logged.length === 1) profileId = String(logged[0].id);
+        else profileId = await caLibraryChooseProfile(logged, titleName);
+        if (!profileId) {
+            feedbackState = 'warning';
+            caLibrarySetLaunchFeedback('Lanzamiento cancelado. No se envió ninguna orden a la PS4.', feedbackState);
+            return;
+        }
+        if (!caVerifiedLaunchUsers.has(profileId)) throw new Error('El perfil elegido ya no tiene una sesión verificada. No se envió ninguna orden.');
+
+        const userSelect = document.getElementById('ca-launch-user');
+        if (!userSelect) throw new Error('No está disponible el selector de perfil de Control de Apps.');
+        userSelect.value = profileId;
+        localStorage.setItem('ghm_app_control_selected_profile', profileId);
+        controlAppsActualizarDisponibilidadLanzamiento();
+        caLibrarySetLaunchFeedback(`Enviando apertura de ${titleName} con el perfil seleccionado…`);
+        window.cerrarFichaJuego?.();
+        const accepted = await window.controlAppsAbrirApp(titleId, titleName);
+        if (!accepted) {
+            feedbackState = 'error';
+            caLibrarySetLaunchFeedback(`La solicitud para abrir ${titleName} no fue aceptada.`, feedbackState);
+        }
+    } catch (error) {
+        const message = error?.message || 'No se pudo abrir la app desde Biblioteca.';
+        feedbackState = 'error';
+        caLibrarySetLaunchFeedback(message, feedbackState);
+        window.ps5Notification?.('Biblioteca', message, 'fa-triangle-exclamation');
+    } finally {
+        caLibraryDirectLaunchBusy = false;
+        caLibrarySetLaunchFeedback(document.querySelector('[data-library-launch-feedback]')?.textContent || '', feedbackState);
+    }
+};
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && caLibraryProfileChoiceResolve) window.resolverPerfilDeLanzamientoBiblioteca('');
+});
 
 function controlAppsActualizarDisponibilidadLanzamiento() {
     const selected = document.getElementById('ca-launch-user')?.value || '';
@@ -307,6 +469,8 @@ function controlAppsActualizarDisponibilidadLanzamiento() {
 
 document.addEventListener('change', event => {
     if (event.target?.id === 'ca-launch-user') {
+        const selected = event.target.value || '';
+        if (selected && caVerifiedLaunchUsers.has(selected)) localStorage.setItem('ghm_app_control_selected_profile', selected);
         controlAppsActualizarDisponibilidadLanzamiento();
     }
 });
@@ -621,28 +785,28 @@ window.controlAppsActualizarEstado = async function (manual = true) {
 // 2. ABRIR APLICACIÓN EN PS4 (LANZAR)
 // ====================================================================
 window.controlAppsAbrirApp = async function (titleId, titleName = '') {
-    if (caIsActionRunning) return;
+    if (caIsActionRunning) return false;
     const { ip, port } = caGetConnection();
     const selectedUser = document.getElementById('ca-launch-user')?.value || '';
 
     if (!selectedUser || !caVerifiedLaunchUsers.has(selectedUser)) {
         window.ps5Notification?.('Control de Apps', 'Selecciona un perfil cuya sesión haya sido verificada por la consola. No se enviará la orden.', 'fa-user-shield');
-        return;
+        return false;
     }
     if (Date.now() < caCooldownUntil) {
         window.ps5Notification?.('Control de Apps', 'Espera a que termine la pausa de seguridad antes de otra acción.', 'fa-hourglass-half');
-        return;
+        return false;
     }
 
     if (!ip) {
         window.ps5Notification?.('Control de Apps', 'No hay una IP guardada para la consola.', 'fa-network-wired');
-        return;
+        return false;
     }
 
     const safeTitleId = String(titleId || '').toUpperCase().trim();
     if (!/^[A-Z0-9._-]{4,16}$/.test(safeTitleId)) {
         window.ps5Notification?.('Control de Apps', 'Identificador Title ID no válido.', 'fa-triangle-exclamation');
-        return;
+        return false;
     }
 
     const displayName = titleName || safeTitleId;
@@ -678,7 +842,7 @@ window.controlAppsAbrirApp = async function (titleId, titleName = '') {
             if (!caShowSwitchPrompt(data.active_app, { title_id: safeTitleId, name: displayName }, selectedUser)) {
                 window.ps5Notification?.('Control de Apps', 'No se pudo abrir la confirmación de cambio de app. No se envió ninguna orden.', 'fa-triangle-exclamation');
             }
-            return;
+            return true;
         }
 
         if (data.status !== 'success' && data.status !== 'accepted') {
@@ -692,11 +856,13 @@ window.controlAppsAbrirApp = async function (titleId, titleName = '') {
         const stateMsg = confirmed ? 'Confirmada en primer plano' : 'Aceptada; estado aún sin confirmar';
         caLogAction('abrir', `${displayName} (${safeTitleId})`, confirmed ? 'ok' : 'alerta', data.message || stateMsg);
         window.ps5Notification?.('Control de Apps', data.message || `${displayName}: ${stateMsg}`, confirmed ? 'fa-circle-check' : 'fa-triangle-exclamation');
+        return true;
 
     } catch (err) {
         const errorMsg = err.message || 'No se pudo solicitar la apertura';
         caLogAction('abrir', `${displayName} (${safeTitleId})`, 'error', errorMsg);
         window.ps5Notification?.('Control de Apps', errorMsg, 'fa-circle-xmark');
+        return false;
     } finally {
         caIsActionRunning = false;
         controlAppsActualizarDisponibilidadLanzamiento();
@@ -1271,10 +1437,9 @@ window.abrirControlAppsParaJuego = function (juego) {
 
     // Carga perfiles antes de solicitar una apertura desde Biblioteca.
     setTimeout(async () => {
-        await controlAppsCargarPerfiles();
-        // La apertura requiere verificación explícita y un segundo botón.
-        if (caPendingLibraryLaunch) return;
-        if (!caPendingLibraryLaunch) return;
+        const profiles = await controlAppsCargarPerfiles();
+        // La apertura manual conserva su verificación explícita y el segundo botón.
+        if (!caPendingLibraryLaunch || !profiles) return;
         const selected = document.getElementById('ca-launch-user')?.value || '';
         if (selected && caVerifiedLaunchUsers.has(selected)) {
             const status = document.getElementById('ca-library-launch-status');

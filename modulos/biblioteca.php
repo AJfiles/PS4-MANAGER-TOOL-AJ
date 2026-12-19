@@ -132,6 +132,18 @@
     .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255,255,255,0.02); border-radius: 4px; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.3); border-radius: 4px; }
 
+    .library-neon-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(34,211,238,.75) rgba(255,255,255,.035); }
+    .library-neon-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .library-neon-scrollbar::-webkit-scrollbar-track { background: rgba(255,255,255,.035); border-radius: 8px; }
+    .library-neon-scrollbar::-webkit-scrollbar-thumb {
+        border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
+        background: linear-gradient(180deg,#22d3ee 0%,#3b82f6 42%,#c026d3 72%,#ef4444 100%);
+        box-shadow: 0 0 7px rgba(34,211,238,.75),0 0 12px rgba(239,68,68,.38);
+    }
+    .library-action-row { min-height: 58px; }
+    #sheet-content-card { max-height: min(92dvh, 900px); }
+    #library-columns-menu { box-shadow: 0 14px 40px rgba(0,0,0,.7),0 0 18px rgba(34,211,238,.12); }
+
     body.layout-desktop #layer-biblioteca { padding: clamp(20px, 2.5vw, 38px); }
     body.layout-desktop #library-header, body.layout-desktop #library-content { width: min(100%, 1500px); margin-inline: auto; }
     body.layout-desktop #library-header { gap: 18px; }
@@ -174,14 +186,21 @@
                     <i class="fa-solid fa-house text-gray-400 text-xs"></i>
                 </button>
             </div>
-            <div class="flex items-center gap-2">
-                <button id="btn-edit-current-cover" type="button" onclick="editarPortadaJuegoBiblioteca()" class="h-9 px-3 rounded-xl border border-violet-400/20 bg-violet-500/10 text-[9px] font-black uppercase tracking-widest text-violet-200"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Editar portada</button>
+            <div class="flex items-center gap-2 w-full">
                 <button id="btn-toggle-library-view" type="button" aria-label="Cambiar entre cuadrícula y carrusel" aria-pressed="false" onclick="conmutarModoVista()" class="h-9 px-3 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-center gap-2 active:scale-95 transition-all text-[9px] font-black uppercase tracking-widest text-cyan-300">
                     <i class="fa-solid fa-cube text-cyan-400" id="icono-vista"></i> Cambiar vista
                 </button>
-                <button type="button" onclick="abrirModuloNativo('control-apps')" aria-label="Abrir Control de Apps" class="h-9 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center gap-1.5 active:scale-95 transition-all text-[9px] font-black uppercase tracking-widest text-emerald-300">
-                    <i class="fa-solid fa-gamepad text-emerald-400"></i> Control Apps
-                </button>
+                <div class="relative flex-1 min-w-0">
+                    <button id="btn-library-columns" type="button" onclick="toggleMenuColumnasBiblioteca()" aria-expanded="false" aria-controls="library-columns-menu" class="h-9 w-full px-3 rounded-xl bg-cyan-500/10 border border-cyan-400/25 flex items-center justify-center gap-2 active:scale-95 transition-all text-[9px] font-black uppercase tracking-widest text-cyan-100">
+                        <i class="fa-solid fa-table-cells-large text-cyan-300"></i><span id="library-columns-label">Vista · 2 columnas</span><i class="fa-solid fa-chevron-down text-[8px] opacity-70"></i>
+                    </button>
+                    <div id="library-columns-menu" class="hidden absolute right-0 top-11 z-[80] min-w-40 rounded-xl border border-cyan-400/20 bg-[#08111f] p-1.5">
+                        <button type="button" data-library-columns="2" onclick="establecerColumnasBiblioteca(2)" class="w-full rounded-lg px-3 py-2 text-left text-[10px] font-bold text-gray-200 hover:bg-cyan-400/10">2 columnas</button>
+                        <button type="button" data-library-columns="3" onclick="establecerColumnasBiblioteca(3)" class="w-full rounded-lg px-3 py-2 text-left text-[10px] font-bold text-gray-200 hover:bg-cyan-400/10">3 columnas</button>
+                        <button type="button" data-library-columns="4" onclick="establecerColumnasBiblioteca(4)" class="w-full rounded-lg px-3 py-2 text-left text-[10px] font-bold text-gray-200 hover:bg-cyan-400/10">4 columnas</button>
+                        <button type="button" data-library-columns="5" onclick="establecerColumnasBiblioteca(5)" class="w-full rounded-lg px-3 py-2 text-left text-[10px] font-bold text-gray-200 hover:bg-cyan-400/10">5 columnas</button>
+                    </div>
+                </div>
                 <span class="text-[8px] text-gray-500 hidden sm:inline">Verde: instalado · rojo: no instalado</span>
             </div>
         </div>
@@ -220,11 +239,11 @@
 
     <div id="library-content" class="flex-grow w-full relative overflow-hidden mt-1 flex flex-col">
         
-        <div id="container-view-grid" class="absolute inset-0 overflow-y-auto hide-scrollbar w-full h-full pb-28 hidden">
+        <div id="container-view-grid" class="absolute inset-0 overflow-y-auto library-neon-scrollbar w-full h-full pb-28 hidden overscroll-contain" style="-webkit-overflow-scrolling:touch">
             <div id="dom-grid-target" class="grid grid-cols-2 gap-3 w-full"></div>
         </div>
 
-        <div id="container-view-3d" class="absolute inset-0 w-full h-full flex flex-col justify-start pt-6 overflow-y-auto overscroll-contain touch-pan-y" style="-webkit-overflow-scrolling:touch">
+        <div id="container-view-3d" class="absolute inset-0 w-full h-full flex flex-col justify-start pt-6 overflow-y-auto overscroll-contain touch-pan-y library-neon-scrollbar" style="-webkit-overflow-scrolling:touch">
             
             <div class="carousel-viewport-master shrink-0" id="swipe-touch-zone">
                 <div class="glow-background-master" id="dom-glow-target"></div>
@@ -233,7 +252,7 @@
                 <button type="button" onclick="moverCarruselBiblioteca(1)" aria-label="Siguiente juego" class="library-carousel-nav right-2" title="Siguiente"><i class="fa-solid fa-chevron-right"></i></button>
             </div>
             
-            <div class="w-full shrink-0 flex flex-col items-center mt-4 mb-20 z-20">
+            <div class="w-full shrink-0 flex flex-col items-center mt-4 mb-20 z-20" id="carousel-selected-actions">
                 <h3 id="text-title-3d" class="text-[16px] font-black uppercase text-white truncate w-full px-4 text-center tracking-widest drop-shadow-md">---</h3>
                 <p class="mt-1 text-[8px] text-gray-500 text-center">← / → para recorrer · Enter o centro para abrir · desliza hacia abajo para acciones</p>
                 
@@ -248,37 +267,20 @@
 
                 <div class="w-[80%] h-px bg-white/5 my-4"></div>
 
-                <div class="w-full max-w-md px-2 mb-2">
-                    <button type="button" onclick="abrirControlAppsParaJuego(juegoSeleccionadoLocal)" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center gap-2 text-emerald-300 font-black text-[9px] uppercase tracking-widest hover:bg-emerald-500/20 active:scale-95 transition-all shadow-lg">
+                <div id="library-carousel-tools" class="w-full max-w-md px-2 mb-2 flex flex-col gap-2">
+                    <button type="button" data-library-launch-button onclick="abrirJuegoDesdeBiblioteca(juegoSeleccionadoLocal)" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center gap-2 text-emerald-300 font-black text-[9px] uppercase tracking-widest hover:bg-emerald-500/20 active:scale-95 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
                         <i class="fa-solid fa-play text-emerald-400"></i> Abrir en PS4
                     </button>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2 w-full max-w-md px-2">
-                    <button onclick="abrirHerramientaJuego('parches-juego', juegoSeleccionadoLocal)" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-[#0a0e14] border border-white/5 active:scale-95 transition-all shadow-lg hover:border-violet-500/30">
-                        <i class="fa-solid fa-wand-magic-sparkles text-violet-400 text-lg mb-1.5"></i>
-                        <span class="text-[7.5px] font-black tracking-widest text-gray-400 uppercase">Parches</span>
-                    </button>
-                    <button onclick="abrirHerramientaJuego('savegames', juegoSeleccionadoLocal)" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-[#0a0e14] border border-white/5 active:scale-95 transition-all shadow-lg hover:border-cyan-500/30">
-                        <i class="fa-solid fa-floppy-disk text-cyan-400 text-lg mb-1.5"></i>
-                        <span class="text-[7.5px] font-black tracking-widest text-gray-400 uppercase">Saves</span>
-                    </button>
-                    <button onclick="abrirHerramientaJuego('capturas', juegoSeleccionadoLocal)" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-[#0a0e14] border border-white/5 active:scale-95 transition-all shadow-lg hover:border-pink-500/30">
-                        <i class="fa-solid fa-images text-pink-400 text-lg mb-1.5"></i>
-                        <span class="text-[7.5px] font-black tracking-widest text-gray-400 uppercase">Capturas</span>
-                    </button>
-                    <button onclick="ejecutarAccionRapidaJuego('editar_portada')" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-[#0a0e14] border border-white/5 active:scale-95 transition-all shadow-lg hover:border-purple-500/30">
-                        <i class="fa-solid fa-wand-magic-sparkles text-purple-400 text-lg mb-1.5"></i>
-                        <span class="text-[7.5px] font-black tracking-widest text-gray-400 uppercase">Portada</span>
-                    </button>
-                    <button onclick="ejecutarAccionRapidaJuego('dlcs')" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-[#0a0e14] border border-white/5 active:scale-95 transition-all shadow-lg hover:border-blue-500/30">
-                        <i class="fa-solid fa-puzzle-piece text-blue-400 text-lg mb-1.5"></i>
-                        <span class="text-[7.5px] font-black tracking-widest text-gray-400 uppercase">DLCs</span>
-                    </button>
-                    <button onclick="abrirPluginsParaJuego(juegoSeleccionadoLocal.id)" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-[#0a0e14] border border-white/5 active:scale-95 transition-all shadow-lg hover:border-fuchsia-500/30">
-                        <i class="fa-solid fa-plug text-fuchsia-400 text-lg mb-1.5"></i>
-                        <span class="text-[7.5px] font-black tracking-widest text-gray-400 uppercase">Plugins</span>
-                    </button>
+                    <p data-library-launch-feedback class="min-h-4 text-center text-[8px] text-gray-400" aria-live="polite"></p>
+                    <div class="flex flex-col gap-2">
+                        <button onclick="ejecutarAccionRapidaJuego('editar_portada')" class="library-action-row flex items-center gap-3 rounded-xl border border-violet-400/20 bg-violet-500/[.07] px-3 py-2.5 text-left text-[10px] font-bold text-violet-100"><i class="fa-solid fa-wand-magic-sparkles w-5 text-center text-violet-300"></i><span>Editar portada</span><i class="fa-solid fa-chevron-right ml-auto text-violet-300/60"></i></button>
+                        <button onclick="ejecutarAccionRapidaJuego('dlcs')" class="library-action-row flex items-center gap-3 rounded-xl border border-blue-400/20 bg-blue-500/[.07] px-3 py-2.5 text-left text-[10px] font-bold text-blue-100"><i class="fa-solid fa-puzzle-piece w-5 text-center text-blue-300"></i><span>Gestionar DLCs / Updates</span><i class="fa-solid fa-chevron-right ml-auto text-blue-300/60"></i></button>
+                        <button onclick="abrirPluginsParaJuego(juegoSeleccionadoLocal.id)" class="library-action-row flex items-center gap-3 rounded-xl border border-fuchsia-400/20 bg-fuchsia-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-fuchsia-100"><i class="fa-solid fa-plug w-5 text-center text-fuchsia-300"></i><span>Plugins</span><i class="fa-solid fa-chevron-right ml-auto text-fuchsia-300/60"></i></button>
+                        <button onclick="abrirHerramientaJuego('parches-juego', juegoSeleccionadoLocal)" class="library-action-row flex items-center gap-3 rounded-xl border border-violet-400/20 bg-violet-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-violet-100"><i class="fa-solid fa-wand-magic-sparkles w-5 text-center text-violet-300"></i><span>Parches</span><i class="fa-solid fa-chevron-right ml-auto text-violet-300/60"></i></button>
+                        <button onclick="abrirHerramientaJuego('savegames', juegoSeleccionadoLocal)" class="library-action-row flex items-center gap-3 rounded-xl border border-cyan-400/20 bg-cyan-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-cyan-100"><i class="fa-solid fa-floppy-disk w-5 text-center text-cyan-300"></i><span>Partidas</span><i class="fa-solid fa-chevron-right ml-auto text-cyan-300/60"></i></button>
+                        <button onclick="abrirHerramientaJuego('capturas', juegoSeleccionadoLocal)" class="library-action-row flex items-center gap-3 rounded-xl border border-pink-400/20 bg-pink-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-pink-100"><i class="fa-solid fa-images w-5 text-center text-pink-300"></i><span>Capturas</span><i class="fa-solid fa-chevron-right ml-auto text-pink-300/60"></i></button>
+                        <button onclick="abrirControlAppsParaJuego(juegoSeleccionadoLocal)" class="library-action-row flex items-center gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-emerald-100"><i class="fa-solid fa-gamepad w-5 text-center text-emerald-300"></i><span>Control de Apps</span><i class="fa-solid fa-chevron-right ml-auto text-emerald-300/60"></i></button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -360,7 +362,7 @@
         <div id="panel-bg-blur" class="absolute top-0 left-0 right-0 h-[220px] bg-cover bg-center opacity-30 blur-md pointer-events-none transition-all duration-500"></div>
         <div class="absolute top-0 left-0 right-0 h-[220px] bg-gradient-to-b from-[#050810]/10 via-[#050810]/70 to-[#050810] pointer-events-none"></div>
 
-        <div class="relative z-10 flex-1 overflow-y-auto px-6 py-7 hide-scrollbar flex flex-col gap-6">
+        <div class="relative z-10 flex-1 overflow-y-auto px-6 py-7 library-neon-scrollbar flex flex-col gap-4 overscroll-contain" style="-webkit-overflow-scrolling:touch">
             <div class="flex gap-5 items-center">
                 <div id="panel-avatar-art" class="w-[120px] h-[160px] rounded-2xl border border-white/10 bg-cover bg-center shrink-0 shadow-[0_15px_30px_rgba(0,0,0,0.6)]"></div>
                 <div class="flex flex-col flex-1 min-w-0">
@@ -373,6 +375,12 @@
             </div>
 
             <div id="library-installed-tools">
+            <div class="w-full max-w-md mx-auto flex flex-col gap-1 mb-2">
+                <button type="button" data-library-launch-button onclick="abrirJuegoDesdeBiblioteca(juegoSeleccionadoLocal)" class="w-full py-3 px-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center gap-2 text-emerald-300 font-black text-[10px] uppercase tracking-widest hover:bg-emerald-500/20 active:scale-[.98] transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i class="fa-solid fa-play text-emerald-400"></i> Abrir en PS4
+                </button>
+                <p data-library-launch-feedback class="min-h-4 text-center text-[8px] text-gray-400" aria-live="polite"></p>
+            </div>
             <div class="w-full flex flex-col gap-2 mt-1">
                 <span class="text-[9px] font-black tracking-widest text-gray-500 uppercase">Ubicado en categoría:</span>
                 <button onclick="abrirSelectorCategoriasCustom()" class="w-full h-12 bg-[#0b121c]/80 border border-white/10 rounded-xl flex items-center justify-between px-4 focus-within:border-cyan-500/30 transition-colors shadow-lg active:scale-[0.98]">
@@ -381,42 +389,14 @@
                 </button>
             </div>
 
-            <div class="flex flex-col gap-3 w-full">
-                <button onclick="ejecutarAccionRapidaJuego('editar_portada')" class="group flex items-center gap-4 p-4 rounded-2xl bg-[#110b1a]/80 border border-purple-500/20 hover:bg-purple-500/10 active:scale-[0.98] transition-all relative overflow-hidden shadow-lg text-left backdrop-blur-sm">
-                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-purple-500/90 shadow-[0_0_15px_rgba(168,85,247,0.5)]"></div>
-                    <div class="w-11 h-11 rounded-xl bg-purple-500/10 flex items-center justify-center border border-purple-500/20 shrink-0">
-                        <i class="fa-solid fa-wand-magic-sparkles text-purple-400 text-lg"></i>
-                    </div>
-                    <div class="flex flex-col flex-1">
-                        <span class="text-[12px] font-black uppercase tracking-widest text-gray-100 group-active:text-purple-300 transition-colors">Editar Portada</span>
-                        <span class="text-[10px] text-gray-400 mt-1 leading-tight">Ir a la sección Modding.</span>
-                    </div>
-                    <i class="fa-solid fa-chevron-right text-purple-500/50 text-xs mr-1 group-hover:translate-x-1 transition-transform"></i>
-                </button>
-
-                <button onclick="ejecutarAccionRapidaJuego('dlcs')" class="group flex items-center gap-4 p-4 rounded-2xl bg-[#0b101f]/80 border border-blue-500/20 hover:bg-blue-500/10 active:scale-[0.98] transition-all relative overflow-hidden shadow-lg text-left backdrop-blur-sm">
-                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500/90 shadow-[0_0_15px_rgba(59,130,246,0.5)]"></div>
-                    <div class="w-11 h-11 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20 shrink-0">
-                        <i class="fa-solid fa-puzzle-piece text-blue-400 text-lg"></i>
-                    </div>
-                    <div class="flex flex-col flex-1">
-                        <span class="text-[12px] font-black uppercase tracking-widest text-gray-100 group-active:text-blue-300 transition-colors">Gestionar DLCs / Updates</span>
-                        <span class="text-[10px] text-gray-400 mt-1 leading-tight">Administrar contenido adicional.</span>
-                    </div>
-                    <i class="fa-solid fa-chevron-right text-blue-500/50 text-xs mr-1 group-hover:translate-x-1 transition-transform"></i>
-                </button>
-            </div>
-
-            <div class="rounded-2xl border border-white/10 bg-black/20 p-3">
-                <p class="mb-2 text-[8px] font-black uppercase tracking-[.18em] text-gray-400">Herramientas de este juego</p>
-                <div class="grid grid-cols-3 gap-2">
-                    <button onclick="abrirControlAppsParaJuego(juegoSeleccionadoLocal)" class="rounded-xl border border-emerald-400/30 bg-emerald-500/15 p-2 text-[9px] font-bold text-emerald-100 col-span-2"><i class="fa-solid fa-play mr-1 text-emerald-400"></i>Abrir en PS4</button>
-                    <button onclick="abrirPluginsParaJuego(juegoSeleccionadoLocal.id)" class="rounded-xl border border-violet-400/20 bg-violet-500/10 p-2 text-[9px] font-bold text-violet-100"><i class="fa-solid fa-plug mr-1"></i>Plugins</button>
-                    <button onclick="abrirHerramientaJuego('parches-juego', juegoSeleccionadoLocal)" class="rounded-xl border border-violet-400/20 bg-violet-500/10 p-2 text-[9px] font-bold text-violet-100"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Parches</button>
-                    <button onclick="abrirHerramientaJuego('savegames', juegoSeleccionadoLocal)" class="rounded-xl border border-cyan-400/20 bg-cyan-500/10 p-2 text-[9px] font-bold text-cyan-100"><i class="fa-solid fa-floppy-disk mr-1"></i>Partidas</button>
-                    <button onclick="abrirHerramientaJuego('capturas', juegoSeleccionadoLocal)" class="rounded-xl border border-pink-400/20 bg-pink-500/10 p-2 text-[9px] font-bold text-pink-100"><i class="fa-solid fa-images mr-1"></i>Capturas</button>
-                </div>
-                <p class="mt-2 text-[8px] leading-relaxed text-gray-500">Los módulos consultan el contenido de este CUSA por FTP y muestran un estado vacío si no hay coincidencias.</p>
+            <div class="flex flex-col gap-2 w-full">
+                <button onclick="ejecutarAccionRapidaJuego('editar_portada')" class="library-action-row flex items-center gap-3 rounded-xl border border-violet-400/20 bg-violet-500/[.07] px-3 py-2.5 text-left text-[10px] font-bold text-violet-100"><i class="fa-solid fa-wand-magic-sparkles w-5 text-center text-violet-300"></i><span>Editar portada</span><i class="fa-solid fa-chevron-right ml-auto text-violet-300/60"></i></button>
+                <button onclick="ejecutarAccionRapidaJuego('dlcs')" class="library-action-row flex items-center gap-3 rounded-xl border border-blue-400/20 bg-blue-500/[.07] px-3 py-2.5 text-left text-[10px] font-bold text-blue-100"><i class="fa-solid fa-puzzle-piece w-5 text-center text-blue-300"></i><span>Gestionar DLCs / Updates</span><i class="fa-solid fa-chevron-right ml-auto text-blue-300/60"></i></button>
+                <button onclick="abrirPluginsParaJuego(juegoSeleccionadoLocal.id)" class="library-action-row flex items-center gap-3 rounded-xl border border-fuchsia-400/20 bg-fuchsia-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-fuchsia-100"><i class="fa-solid fa-plug w-5 text-center text-fuchsia-300"></i><span>Plugins</span><i class="fa-solid fa-chevron-right ml-auto text-fuchsia-300/60"></i></button>
+                <button onclick="abrirHerramientaJuego('parches-juego', juegoSeleccionadoLocal)" class="library-action-row flex items-center gap-3 rounded-xl border border-violet-400/20 bg-violet-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-violet-100"><i class="fa-solid fa-wand-magic-sparkles w-5 text-center text-violet-300"></i><span>Parches</span><i class="fa-solid fa-chevron-right ml-auto text-violet-300/60"></i></button>
+                <button onclick="abrirHerramientaJuego('savegames', juegoSeleccionadoLocal)" class="library-action-row flex items-center gap-3 rounded-xl border border-cyan-400/20 bg-cyan-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-cyan-100"><i class="fa-solid fa-floppy-disk w-5 text-center text-cyan-300"></i><span>Partidas</span><i class="fa-solid fa-chevron-right ml-auto text-cyan-300/60"></i></button>
+                <button onclick="abrirHerramientaJuego('capturas', juegoSeleccionadoLocal)" class="library-action-row flex items-center gap-3 rounded-xl border border-pink-400/20 bg-pink-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-pink-100"><i class="fa-solid fa-images w-5 text-center text-pink-300"></i><span>Capturas</span><i class="fa-solid fa-chevron-right ml-auto text-pink-300/60"></i></button>
+                <button onclick="abrirControlAppsParaJuego(juegoSeleccionadoLocal)" class="library-action-row flex items-center gap-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[.06] px-3 py-2.5 text-left text-[10px] font-bold text-emerald-100"><i class="fa-solid fa-gamepad w-5 text-center text-emerald-300"></i><span>Control de Apps</span><i class="fa-solid fa-chevron-right ml-auto text-emerald-300/60"></i></button>
             </div>
             </div>
                 <div id="library-residual-storage" class="hidden rounded-2xl border border-amber-400/20 bg-amber-400/5 p-3">
@@ -425,6 +405,16 @@
                     <div id="library-residual-storage-results" class="mt-2 max-h-48 space-y-1 overflow-y-auto text-[9px] text-gray-300" aria-live="polite"></div>
                 </div>
         </div>
+    </div>
+</div>
+
+<div id="modal-library-profile-choice" onclick="resolverPerfilDeLanzamientoBiblioteca('')" class="hidden fixed inset-0 z-[980] bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="library-profile-choice-title" class="w-full max-w-sm rounded-2xl border border-cyan-400/20 bg-[#07101c] p-5 shadow-[0_0_35px_rgba(34,211,238,.15)]">
+        <div class="flex items-center gap-3 mb-3"><i class="fa-solid fa-user-shield text-cyan-300 text-lg"></i><h3 id="library-profile-choice-title" class="text-sm font-black uppercase tracking-wider text-white">Perfil para abrir</h3></div>
+        <p id="library-profile-choice-description" class="mb-3 text-[10px] leading-relaxed text-gray-400"></p>
+        <select id="library-profile-choice-select" class="w-full rounded-xl border border-white/10 bg-[#0b121c] px-3 py-3 text-xs text-white outline-none focus:border-cyan-400/50"></select>
+        <label class="mt-3 flex items-center gap-2 text-[9px] text-gray-400"><input id="library-profile-choice-remember" type="checkbox" checked class="accent-cyan-400"> Recordar este perfil en este dispositivo</label>
+        <div class="mt-4 flex gap-2"><button type="button" onclick="resolverPerfilDeLanzamientoBiblioteca('')" class="flex-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-[10px] font-black uppercase text-gray-300">Cancelar</button><button id="library-profile-choice-confirm" type="button" onclick="resolverPerfilDeLanzamientoBiblioteca()" class="flex-1 rounded-xl border border-cyan-400/30 bg-cyan-500/15 py-2.5 text-[10px] font-black uppercase text-cyan-100">Continuar</button></div>
     </div>
 </div>
 

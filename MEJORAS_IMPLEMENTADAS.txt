@@ -1,9 +1,21 @@
+PS4 Manager Tools AJ 4.5.24 — Biblioteca y lanzamiento desde la ficha (2026-12-19)
+-------------------------------------------------------------------------------
+- Biblioteca deja dos controles en la cabecera: «Cambiar vista» y «Vista», con opciones de 2 a 5 columnas guardadas en el dispositivo.
+- La ficha prioriza «Abrir en PS4» y presenta las acciones del título en una sola lista desplazable con la barra neón. Se actualizan los nombres de los módulos de carátulas y transferencias.
+- El lanzamiento directo consulta el servicio, puede iniciarlo una sola vez si está detenido, muestra la espera de 5 segundos y verifica de nuevo antes de lanzar. Requiere instalación confirmada y una sesión de usuario verificada; conserva la pausa de seguridad y no fuerza el cierre de otra app.
+- APK 4.5.24 (40524) compilada en WebToApp y firmada con la misma clave que la versión instalada; el usuario confirmó que las pruebas de la APK fueron correctas. El paquete PC se prepara para este Release; no se atribuyen pruebas de consola que no se hayan realizado.
+
 PS4 Manager Tools AJ 4.5.23 — mejoras XMB, FTP y portadas (2026-12-19)
 -------------------------------------------------------------------------------
 - El organizador crea carpetas como borradores locales y exige elegir al menos una app. Carpeta y asignaciones se aplican juntas al guardar; la API rechaza carpetas vacías. El guardado avisa que se cierren juegos y no se apague la PS4.
 - El Explorador FTP valida rutas, prepara carpetas remotas para cargas estructuradas y convierte fallos PHP/HTML en mensajes legibles. Explorador y FTP Manual negocian fragmentos según límites PHP, hasta 8 MiB.
-- La extracción de portadas valida PNG/JPEG, crea respaldos con nombre único y los enumera de forma portable. Biblioteca añade un acceso directo a Editar portada.
+- La extracción de portadas valida PNG/JPEG, crea respaldos con nombre único y los enumera de forma portable.
 - La pantalla se renombra «Desactivar actualizaciones Sistema/Apps»; el indicador verde representa disponibilidad del payload, con funcionamiento parcial según consola. Las confirmaciones de riesgo se conservan.
+- Biblioteca concentra sus controles superiores en «Cambiar vista» y «Vista»: la cuadrícula permite elegir entre 2 y 5 columnas y conserva la preferencia local. La ficha del título muestra «Abrir en PS4» primero y debajo una lista continua de acciones; se mantiene la barra de desplazamiento neón.
+- «Abrir en PS4» desde Biblioteca verifica la instalación reportada, consulta el servicio, lo inicia una sola vez si está detenido, espera 5 segundos mostrando el progreso y vuelve a verificarlo antes de solicitar el lanzamiento. Exige estado de sesión conocido y un perfil con sesión iniciada; si hay varios, permite elegir. Conserva las pausas de seguridad existentes y no fuerza el cierre de otra app.
+- El acceso al flujo manual de Control de Apps desde la ficha deja de interrumpir su carga de perfiles antes de mostrar el estado.
+- Los nombres visibles del menú y encabezados se aclaran como «Cambio de carátulas / portada» y «Transferencias PKG / Archivos»; las rutas internas no cambian.
+- PHP lint pasó en `index.php`, `modulos/biblioteca.php`, `modulos/modding.php` y `modulos/transferir.php`; `node --check` pasó en `js/control_apps.js`, `js/biblioteca.js`, `js/app.js` y `js/i18n.js`. La apertura directa requiere validación en PS4; este cambio no se probó contra la consola.
 - PHP lint, node --check y la consulta local de límites PHP pasaron. La prueba de escritura real en PS4 queda pendiente; no se modificó la consola.
 PS4 Manager Tools AJ 4.5.16 â€” correcciÃ³n de escritura de Plugins en APK (2026-11-23)
 ----------------------------------------------------------------------------------------
