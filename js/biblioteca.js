@@ -1094,6 +1094,14 @@ async function ejecutarAccionRapidaJuego(accion) {
     }
 }
 
+function editarPortadaJuegoBiblioteca() {
+    if (!juegoSeleccionadoLocal) {
+        if (typeof window.ps5Notification === 'function') window.ps5Notification('BIBLIOTECA', 'Selecciona primero un juego o app.', 'fa-solid fa-gamepad');
+        return;
+    }
+    ejecutarAccionRapidaJuego('editar_portada');
+}
+
 function abrirOpcionesDesde3D() {
     abrirOpcionesJuegoDirecto(juegoSeleccionadoLocal.id);
 }

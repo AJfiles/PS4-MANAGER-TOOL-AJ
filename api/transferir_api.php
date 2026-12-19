@@ -24,6 +24,24 @@ set_time_limit(0);
 header('Content-Type: application/json; charset=utf-8');
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
+function transferir_asegurar_directorios_ftp(string $host, int $port, string $directory): bool {
+    if (!function_exists('ftp_connect')) return true;
+    $current='';
+    foreach (array_filter(explode('/', trim($directory,'/')), static fn($part)=>$part!=='') as $part) {
+        if ($part==='.' || $part==='..' || preg_match('/[\x00-\x1F]/',$part)) return false;
+        $current.='/'.$part;
+        if (ghm_ftp_list($host,$port,$current,8)!==false) continue;
+        if (ghm_ftp_mkdir($host,$port,$current)!==false) continue;
+        if (ghm_ftp_list($host,$port,$current,8)===false) return false;
+    }
+    return true;
+}
+if ($action === 'upload_limits') {
+    $toBytes = static function (string $value): int { $value=trim($value); if ($value==='') return 0; $unit=strtolower(substr($value,-1)); $number=(float)$value; return (int)($number*match($unit){'g'=>1073741824,'m'=>1048576,'k'=>1024,default=>1}); };
+    $upload=$toBytes((string)ini_get('upload_max_filesize')); $post=$toBytes((string)ini_get('post_max_size'));
+    $safe=max(262144,min(8*1048576,$upload>0?$upload-262144:1572864,$post>0?$post-1048576:1572864));
+    header('Content-Type: application/json; charset=utf-8'); echo json_encode(['status'=>'success','chunk_size'=>$safe]); exit;
+}
 
 // =======================================================
 // AUTO-DETECTOR IP: MÉTODO SOCKET UDP + FALLBACK
@@ -363,6 +381,7 @@ $tmp_file = $_FILES['file_chunk']['tmp_name'];
 // Intentar crear el directorio destino si no existe (solo para el primer chunk)
 if ($chunk_index === 0) {
     $dir_path = dirname($ruta_completa);
+    if (!transferir_asegurar_directorios_ftp($host_ip,$port,$dir_path)) { ob_end_clean(); http_response_code(502); echo json_encode(['status'=>'error','message'=>'La PS4 no permitió crear o validar la carpeta de destino. Revisa la ruta y los permisos FTP.']); exit; }
     $dir_parts = explode('/', trim($dir_path, '/'));
     $current_path = '';
     foreach ($dir_parts as $part) {

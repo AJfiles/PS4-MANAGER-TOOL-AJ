@@ -252,9 +252,11 @@ async function respaldarPortadaActual() {
         let res = await fetch('api/modding_api.php', { method: 'POST', body: fd });
         let json = await res.json();
         if (json && json.status === 'success') {
-            if(typeof ps5Notification === 'function') ps5Notification("ÉXITO", "Portada respaldada correctamente.", "fa-solid fa-check");
-            await cargarGaleriaDesdeServidor('listar_backups'); 
+            if(typeof ps5Notification === 'function') ps5Notification("ÉXITO", `Portada guardada en Backups: ${json.name || 'respaldo local'}.`, "fa-solid fa-check");
+            await cargarGaleriaDesdeServidor('listar_backups');
             cambiarTabGaleria('backups');
+            const target = document.querySelector('[data-modding-tab="backups"]');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } else {
             if(typeof ps5Notification === 'function') ps5Notification("ERROR", json.message || "Fallo al extraer.", "fa-solid fa-times");
         }

@@ -5,7 +5,7 @@
  * ====================================================================
  */
 
-const CHUNK_SIZE = 1.5 * 1024 * 1024; 
+const CHUNK_SIZE = 1.5 * 1024 * 1024;
 
 let isTransferring = false;
 let transferAbortController = null;
@@ -573,7 +573,9 @@ async function ejecutarSubidaUnica() {
     if (!targetDir.endsWith('/')) targetDir += '/';
 
     transferAbortController = new AbortController();
-    const totalChunks = Math.ceil(archivoActualBlob.size / CHUNK_SIZE);
+    let chunkSize = CHUNK_SIZE;
+    try { const limitsFd = new FormData(); limitsFd.append('action','upload_limits'); const limitsRes = await fetch('api/transferir_api.php',{method:'POST',body:limitsFd}); const limits = await limitsRes.json(); if (limitsRes.ok && Number.isFinite(Number(limits.chunk_size))) chunkSize = Math.max(262144,Number(limits.chunk_size)); } catch (_) {}
+    const totalChunks = Math.ceil(archivoActualBlob.size / chunkSize);
     let bytesSent = 0; // bytes ya enviados en chunks completos
     transferenciaInicio = Date.now();
 
@@ -585,8 +587,8 @@ async function ejecutarSubidaUnica() {
             return;
         }
 
-        const start = currentChunk * CHUNK_SIZE;
-        const end = Math.min(start + CHUNK_SIZE, archivoActualBlob.size);
+        const start = currentChunk * chunkSize;
+        const end = Math.min(start + chunkSize, archivoActualBlob.size);
         const chunkBlob = archivoActualBlob.slice(start, end);
 
         let fd = new FormData();

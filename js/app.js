@@ -632,6 +632,7 @@ window.abrirHerramientaJuego = function (modulo, juego) {
 
 function volverAlLauncher() {
     emitirEfectoSonidoNativo('click');
+    if (typeof window.organizadorCancelarLectura === 'function') window.organizadorCancelarLectura();
     document.querySelectorAll('.app-layer').forEach(layer => {
         layer.classList.remove('active', 'flex');
         layer.classList.add('hidden');
@@ -1263,7 +1264,7 @@ const modulosBusquedaGlobal = [
     ['Biblioteca', 'Juegos, iconos y capturas', 'biblioteca'], ['Explorador FTP', 'Archivos de la consola', 'explorador'],
     ['Transferencias', 'Subidas y Remote Package Installer', 'transferir'], ['Modding', 'Portadas y respaldos', 'modding'],
     ['Game Mods', 'Mods compatibles', 'mods'], ['Plugins', 'Asignaciones plugins.ini', 'plugins'],
-    ['Payloads', 'BinLoader GoldHEN', 'payloads'], ['Ventilador', 'Control por firmware compatible', 'coolers'], ['Actualizaciones FW', 'Bloquear o permitir', 'actualizaciones-fw'], ['Ajustes', 'Preferencias y actualización', 'ajustes'],
+    ['Payloads', 'BinLoader GoldHEN', 'payloads'], ['Ventilador', 'Control por firmware compatible', 'coolers'], ['Desactivar actualizaciones Sistema/Apps', 'Protección o permiso de actualizaciones', 'actualizaciones-fw'], ['Ajustes', 'Preferencias y actualización', 'ajustes'],
     ['Organizar Apps', 'Ocultar apps del sistema y agrupar aplicaciones', 'organizador-apps'],
     ['SaveGames', 'Partidas por perfil, respaldos y restauración', 'savegames'],
     ['Limpieza', 'Partidas de juegos que no aparecen instalados', 'limpieza'],

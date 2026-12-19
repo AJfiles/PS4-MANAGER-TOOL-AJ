@@ -56,6 +56,15 @@ function exploradorEscaparHtml(value) {
 }
 
 function normalizePath(p) { return p.replace(/\/+/g, '/'); }
+async function exploradorLeerRespuestaJson(response) {
+    const raw = await response.text();
+    try { return JSON.parse(raw); }
+    catch (_) { const plain = raw.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,180); throw new Error(`HTTP ${response.status}: ${plain || 'respuesta del servidor no válida'}`); }
+}
+async function exploradorObtenerChunkSize() {
+    try { const fd=new FormData(); fd.append('action','upload_limits'); const response=await fetch('api/explorador_api.php',{method:'POST',body:fd}); const data=await exploradorLeerRespuestaJson(response); if(response.ok&&Number.isFinite(Number(data.chunk_size)))return Math.max(262144,Number(data.chunk_size)); } catch (_) {}
+    return 1.5*1024*1024;
+}
 
 async function cargarRutaFtp(rutaDestino, esNavegacionAtras = false) {
     const ip = localStorage.getItem('sebas_ip_final_libre');
@@ -78,7 +87,7 @@ async function cargarRutaFtp(rutaDestino, esNavegacionAtras = false) {
         fd.append('path', rutaDestino);
 
         let res = await fetch('api/explorador_api.php', { method: 'POST', body: fd });
-        let data = await res.json();
+        let data = await exploradorLeerRespuestaJson(res);
 
         if (data.status === 'success') {
             exploradorRutaActual = data.current_path;
@@ -510,7 +519,7 @@ async function abrirEditorFtp(item) {
     rutaEditorFtp = item.fullPath; document.getElementById('ftp-editor-path').textContent = rutaEditorFtp; content.value = 'Cargando…'; modal.classList.remove('hidden'); modal.classList.add('flex');
     try {
         const fd = new FormData(); fd.append('action', 'read_text_file'); fd.append('host_ip', ip); fd.append('path', rutaEditorFtp);
-        const data = await (await fetch('api/explorador_api.php', { method: 'POST', body: fd })).json();
+        const data = await exploradorLeerRespuestaJson(await fetch('api/explorador_api.php', { method: 'POST', body: fd }));
         if (data.status !== 'success') throw new Error(data.message); content.value = data.content;
     } catch (error) { content.value = ''; window.ps5Notification('EDITOR', error.message || 'No se pudo abrir el archivo.', 'fas fa-triangle-exclamation'); }
 }
@@ -520,7 +529,7 @@ async function guardarEditorFtp() {
     const ip = localStorage.getItem('sebas_ip_final_libre'), content = document.getElementById('ftp-editor-content').value;
     try {
         const fd = new FormData(); fd.append('action', 'write_text_file'); fd.append('host_ip', ip); fd.append('path', rutaEditorFtp); fd.append('content', content);
-        const data = await (await fetch('api/explorador_api.php', { method: 'POST', body: fd })).json(); if (data.status !== 'success') throw new Error(data.message);
+        const data = await exploradorLeerRespuestaJson(await fetch('api/explorador_api.php', { method: 'POST', body: fd })); if (data.status !== 'success') throw new Error(data.message);
         window.ps5Notification('EDITOR', 'Archivo guardado en la PS4.', 'fas fa-check'); cerrarEditorFtp(); cargarRutaFtp(exploradorRutaActual, true);
     } catch (error) { window.ps5Notification('EDITOR', error.message || 'No se pudo guardar.', 'fas fa-triangle-exclamation'); }
 }
@@ -638,8 +647,8 @@ async function procesarSubidaExplorador(event) {
     modal.classList.remove('hidden');
     setTimeout(() => modal.classList.add('opacity-100'), 10);
 
-    const CHUNK_SIZE = 1.5 * 1024 * 1024;
-    const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+    let chunkSize = await exploradorObtenerChunkSize();
+    const totalChunks = Math.ceil(file.size / chunkSize);
     let bytesSent = 0;
 
     for (let currentChunk = 0; currentChunk < totalChunks; currentChunk++) {
@@ -650,8 +659,8 @@ async function procesarSubidaExplorador(event) {
             return;
         }
 
-        const start = currentChunk * CHUNK_SIZE;
-        const end = Math.min(start + CHUNK_SIZE, file.size);
+        const start = currentChunk * chunkSize;
+        const end = Math.min(start + chunkSize, file.size);
         const chunkBlob = file.slice(start, end);
 
         let fd = new FormData();
@@ -665,7 +674,7 @@ async function procesarSubidaExplorador(event) {
         try {
             const chunkStartTime = Date.now();
             let res = await fetch('api/explorador_api.php', { method: 'POST', body: fd, signal: uploadAbortController.signal });
-            let data = await res.json();
+            let data = await exploradorLeerRespuestaJson(res);
 
             if (data.status === 'success') {
                 bytesSent += (end - start);
@@ -713,7 +722,7 @@ async function procesarSubidaCarpetaEstructurada(event) {
     modal.classList.remove('hidden');
     setTimeout(() => modal.classList.add('opacity-100'), 10);
 
-    const CHUNK_SIZE = 1.5 * 1024 * 1024;
+    const chunkSize = await exploradorObtenerChunkSize();
     let bytesSentTotal = 0;
     let chunkStartTime = Date.now();
 
@@ -731,14 +740,14 @@ async function procesarSubidaCarpetaEstructurada(event) {
             if (!finalTargetDir.endsWith('/')) finalTargetDir += '/';
             if (subDir !== "") finalTargetDir += subDir + '/';
 
-            const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+            const totalChunks = Math.ceil(file.size / chunkSize);
             if (totalChunks === 0) continue;
 
             for (let currentChunk = 0; currentChunk < totalChunks; currentChunk++) {
                 if (uploadAbortController.signal.aborted) break;
 
-                const start = currentChunk * CHUNK_SIZE;
-                const end = Math.min(start + CHUNK_SIZE, file.size);
+                const start = currentChunk * chunkSize;
+                const end = Math.min(start + chunkSize, file.size);
                 const chunkBlob = file.slice(start, end);
 
                 let fd = new FormData();
@@ -751,7 +760,7 @@ async function procesarSubidaCarpetaEstructurada(event) {
 
                 chunkStartTime = Date.now();
                 let res = await fetch('api/explorador_api.php', { method: 'POST', body: fd, signal: uploadAbortController.signal });
-                let data = await res.json();
+                let data = await exploradorLeerRespuestaJson(res);
 
                 if (data.status === 'success') {
                     bytesSentTotal += (end - start);

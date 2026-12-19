@@ -175,6 +175,7 @@
                 </button>
             </div>
             <div class="flex items-center gap-2">
+                <button id="btn-edit-current-cover" type="button" onclick="editarPortadaJuegoBiblioteca()" class="h-9 px-3 rounded-xl border border-violet-400/20 bg-violet-500/10 text-[9px] font-black uppercase tracking-widest text-violet-200"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Editar portada</button>
                 <button id="btn-toggle-library-view" type="button" aria-label="Cambiar entre cuadrícula y carrusel" aria-pressed="false" onclick="conmutarModoVista()" class="h-9 px-3 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-center gap-2 active:scale-95 transition-all text-[9px] font-black uppercase tracking-widest text-cyan-300">
                     <i class="fa-solid fa-cube text-cyan-400" id="icono-vista"></i> Cambiar vista
                 </button>

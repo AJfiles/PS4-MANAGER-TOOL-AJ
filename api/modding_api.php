@@ -47,8 +47,9 @@ function curl_download($ip, $port, $remote_path, $local_path) {
 
 if ($action === 'respaldar') {
     if (!$host_ip || !$cusa) { echo json_encode(['status' => 'error']); exit; }
-    
-    $local_path = $backup_dir . '/' . $cusa . '_backup.png';
+    if (!preg_match('/^[A-Z0-9_-]{3,16}$/', $cusa) || !filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) { http_response_code(400); echo json_encode(['status'=>'error','message'=>'CUSA o IP no válidos.']); exit; }
+    $stamp = gmdate('Ymd_His');
+    $tmp_path = $backup_dir . '/.' . $cusa . '_' . $stamp . '.part';
     $rutas = [
         "/user/appmeta/$cusa/icon0.png", 
         "/system_data/priv/appmeta/$cusa/icon0.png",
@@ -58,11 +59,18 @@ if ($action === 'respaldar') {
     
     $exito = false;
     foreach ($rutas as $ruta) {
-        if (curl_download($host_ip, $port, $ruta, $local_path)) {
-            $exito = true; break;
+        if (curl_download($host_ip, $port, $ruta, $tmp_path)) {
+            $signature = @file_get_contents($tmp_path, false, null, 0, 8);
+            $extension = str_starts_with((string)$signature, "\x89PNG\r\n\x1a\n") ? 'png' : (str_starts_with((string)$signature, "\xff\xd8\xff") ? 'jpg' : '');
+            if ($extension !== '' && @filesize($tmp_path) > 1000) {
+                $local_path = $backup_dir . '/' . $cusa . '_backup_' . $stamp . '.' . $extension;
+                if (@rename($tmp_path, $local_path)) { $exito = true; break; }
+            }
+            @unlink($tmp_path);
         }
     }
-    echo json_encode(['status' => $exito ? 'success' : 'error']);
+    if (!$exito) { @unlink($tmp_path); echo json_encode(['status'=>'error','message'=>'No se encontró una portada FTP válida o no se pudo guardar el respaldo local.']); exit; }
+    echo json_encode(['status'=>'success','name'=>basename($local_path),'path_relativo'=>'user/cache/backups_portadas/'.basename($local_path),'size'=>filesize($local_path)]);
     exit;
 }
 
@@ -70,7 +78,8 @@ if ($action === 'listar_backups' || $action === 'listar_local') {
     $dir = ($action === 'listar_backups') ? $backup_dir : $iconos_dir;
     $url_base = ($action === 'listar_backups') ? 'user/cache/backups_portadas/' : 'user/portadas_custom/';
     
-    $archivos = glob("$dir/*.{png,jpg,jpeg}", GLOB_BRACE);
+    $archivos = [];
+    foreach ((@scandir($dir) ?: []) as $entry) { $candidate=$dir.'/'.$entry; if ($entry!=='.' && $entry!=='..' && is_file($candidate) && preg_match('/\.(png|jpe?g)$/i',$entry)) $archivos[]=$candidate; }
     $resultado = [];
     
     if (is_array($archivos)) {

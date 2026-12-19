@@ -1,4 +1,13 @@
 <?php
+ob_start();
+register_shutdown_function(static function (): void {
+    $error = error_get_last();
+    if (!$error || !in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) return;
+    error_log('[explorador_api] Fatal: ' . ($error['message'] ?? 'unknown'));
+    while (ob_get_level() > 0) @ob_end_clean();
+    if (!headers_sent()) { http_response_code(500); header('Content-Type: application/json; charset=utf-8'); }
+    echo json_encode(['status'=>'error','message'=>'Error interno del Explorador FTP. Revisa el registro del servidor y vuelve a intentar.'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+});
 require_once __DIR__ . '/request_guard.php';
 require_once __DIR__ . '/ftp_compat.php';
 /**
@@ -12,6 +21,12 @@ ini_set('display_errors', 0);
 set_time_limit(0);
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
+$toBytes = static function (string $value): int { $value=trim($value); if ($value==='') return 0; $unit=strtolower(substr($value,-1)); $number=(float)$value; return (int)($number*match($unit){'g'=>1073741824,'m'=>1048576,'k'=>1024,default=>1}); };
+if ($action === 'upload_limits') {
+    $upload=$toBytes((string)ini_get('upload_max_filesize')); $post=$toBytes((string)ini_get('post_max_size'));
+    $safe=max(262144,min(8*1048576,$upload>0?$upload-262144:1572864,$post>0?$post-1048576:1572864));
+    echo json_encode(['status'=>'success','chunk_size'=>$safe]); exit;
+}
 $host_ip = $_POST['host_ip'] ?? $_GET['host_ip'] ?? '';
 $port = 2121;
 
@@ -47,6 +62,18 @@ function ruta_ftp_segura($path) {
     $parts = explode('/', $path);
     foreach ($parts as $part) if ($part === '.' || $part === '..') return false;
     return '/' . implode('/', array_filter($parts, fn($part) => $part !== ''));
+}
+function asegurar_directorios_ftp(string $host, int $port, string $directory): bool {
+    $safe = ruta_ftp_segura($directory);
+    if ($safe === false) return false;
+    $current = '';
+    foreach (array_filter(explode('/', $safe), static fn($part) => $part !== '') as $part) {
+        $current .= '/' . $part;
+        if (ghm_ftp_list($host, $port, $current, 8) !== false) continue;
+        if (ghm_ftp_mkdir($host, $port, $current) !== false) continue;
+        if (ghm_ftp_list($host, $port, $current, 8) === false) return false;
+    }
+    return true;
 }
 function archivo_texto_permitido($path) {
     return (bool)preg_match('/\.(ini|cfg|conf|json|xml|txt|log|csv|yml|yaml|properties)$/i', (string)$path);
@@ -158,13 +185,18 @@ if ($action === 'upload_explorer_chunk') {
     $chunk_index = (int)($_POST['chunk_index'] ?? 0);
     $is_folder_zip = ($_POST['is_folder_zip'] ?? '') === 'true';
 
-    if (!$filename || !isset($_FILES['file_chunk'])) {
-        echo json_encode(['status' => 'error', 'message' => 'Lote incompleto.']);
+    if (!$filename || basename(str_replace('\\','/',$filename)) !== $filename || preg_match('/[\x00-\x1F\\\\\/]/',$filename) || !isset($_FILES['file_chunk']) || $_FILES['file_chunk']['error'] !== UPLOAD_ERR_OK) {
+        http_response_code(400); echo json_encode(['status' => 'error', 'message' => 'Lote incompleto, nombre de archivo inválido o fragmento rechazado por PHP.']);
         exit;
     }
 
+    $target_dir = ruta_ftp_segura($target_dir);
+    if ($target_dir === false) { http_response_code(400); echo json_encode(['status'=>'error','message'=>'La carpeta de destino no es una ruta FTP segura.']); exit; }
     $tmp_file = $_FILES['file_chunk']['tmp_name'];
-    $remote_path = rtrim($target_dir, '/') . '/' . rawurlencode($filename);
+    $remote_path = rtrim($target_dir, '/') . '/' . $filename;
+    if ($chunk_index === 0 && !asegurar_directorios_ftp($host_ip, $port, dirname($remote_path))) {
+        http_response_code(502); echo json_encode(['status'=>'error','message'=>'No se pudo crear o validar la carpeta remota antes de subir el archivo.']); exit;
+    }
     
     if(function_exists('ftp_connect')){$ok=ghm_ftp_put($host_ip,$port,$remote_path,$tmp_file,$chunk_index>0,90);if(!$ok){echo json_encode(['status'=>'error','message'=>'Error al subir fragmento por FTP nativo.']);exit;}if($is_folder_zip&&$_FILES['file_chunk']['size']<(1.5*1024*1024)){enviar_comando_raw_ftp($host_ip,$port,["SITE UNZIP ".rtrim($target_dir,'/').'/'.$filename,"DELE ".rtrim($target_dir,'/').'/'.$filename]);}echo json_encode(['status'=>'success']);exit;}
     $fp = fopen($tmp_file, 'r');
@@ -202,14 +234,18 @@ if ($action === 'upload_explorer_chunk') {
 // ACCIONES SECUNDARIAS
 // =======================================================
 if ($action === 'crear_carpeta') {
-    $target = $_POST['target'] ?? '';
+    $target = ruta_ftp_segura($_POST['target'] ?? '');
+    if ($target === false || $target === '/') { http_response_code(400); echo json_encode(['status'=>'error','message'=>'La ruta de la carpeta no es válida.']); exit; }
     $res = function_exists('ftp_connect') ? ghm_ftp_mkdir($host_ip,$port,$target) : enviar_comando_raw_ftp($host_ip, $port, ["MKD $target"]);
-    echo json_encode(['status' => $res ? 'success' : 'error']);
+    $verified = function_exists('ftp_connect') && ghm_ftp_list($host_ip,$port,$target,8) !== false;
+    if ($res === false && !$verified) http_response_code(502);
+    echo json_encode(['status' => ($res !== false || $verified) ? 'success' : 'error','message'=>($res !== false || $verified) ? 'Carpeta creada o ya existente.' : 'La PS4 rechazó la creación de la carpeta por FTP.']);
     exit;
 }
 
 if ($action === 'crear_archivo') {
-    $target = $_POST['target'] ?? '';
+    $target = ruta_ftp_segura($_POST['target'] ?? '');
+    if ($target === false || $target === '/' || basename($target) === '') { http_response_code(400); echo json_encode(['status'=>'error','message'=>'La ruta del archivo no es válida.']); exit; }
     if(function_exists('ftp_connect')){$tmp=tempnam(sys_get_temp_dir(),'ghmf');file_put_contents($tmp,'');$ok=ghm_ftp_put($host_ip,$port,$target,$tmp,false,20);@unlink($tmp);echo json_encode(['status'=>$ok?'success':'error']);exit;}
     $ch = curl_init("ftp://$host_ip:$port$target");
     curl_setopt($ch, CURLOPT_UPLOAD, 1);

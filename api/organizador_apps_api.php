@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/request_guard.php';
 require_once __DIR__ . '/ftp_compat.php';
-error_reporting(0); ini_set('display_errors', '0'); set_time_limit(180);
+error_reporting(0); ini_set('display_errors', '0'); set_time_limit(60);
 header('Content-Type: application/json; charset=utf-8');
 
 const APPDB_REMOTE = '/system_data/priv/mms/app.db';
@@ -65,13 +65,21 @@ function oa_sqlite($db, $sql) {
 function oa_temp() { $f = tempnam(sys_get_temp_dir(), 'ghm_appdb_'); return $f ?: false; }
 function oa_ftp_url($host, $port, $path) { return 'ftp://' . $host . ':' . (int)$port . '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($path, '/')))); }
 function oa_download($host, $port, $dest) {
-    if(function_exists('ftp_connect'))return ghm_ftp_download($host,(int)$port,APPDB_REMOTE,$dest,90)&&is_file($dest)&&filesize($dest)>=16384?true:'No se pudo leer app.db por FTP nativo; comprueba que exista y esté disponible.';
-    $fp = @fopen($dest, 'wb'); if (!$fp) return 'No se pudo crear el archivo temporal.';
-    $ch = curl_init(oa_ftp_url($host, $port, APPDB_REMOTE));
-    curl_setopt_array($ch, [CURLOPT_FILE=>$fp, CURLOPT_CONNECTTIMEOUT=>8, CURLOPT_TIMEOUT=>60, CURLOPT_FAILONERROR=>true, CURLOPT_FTP_RESPONSE_TIMEOUT=>20]);
-    $ok = curl_exec($ch); $err = curl_error($ch); $size = curl_getinfo($ch, CURLINFO_SIZE_DOWNLOAD); curl_close($ch); fclose($fp);
-    if (!$ok || !is_file($dest) || filesize($dest) < 16384 || ($size > 0 && (int)$size !== filesize($dest))) return 'No se pudo leer app.db por FTP: ' . ($err ?: 'archivo incompleto o demasiado pequeño.');
-    return true;
+    // Prefer cURL for these read-only downloads. The Android WebToApp FTP
+    // extension can stall in ftp_fget and freeze the WebView; cURL has a hard
+    // transfer deadline and was verified against GoldHEN's FTP endpoint.
+    if (function_exists('curl_init')) {
+        $fp = @fopen($dest, 'wb'); if (!$fp) return 'No se pudo crear el archivo temporal.';
+        $ch = @curl_init(oa_ftp_url($host, $port, APPDB_REMOTE));
+        if (!$ch) { fclose($fp); @unlink($dest); return 'No se pudo iniciar la lectura FTP segura.'; }
+        @curl_setopt_array($ch, [CURLOPT_FILE=>$fp, CURLOPT_CONNECTTIMEOUT=>5, CURLOPT_TIMEOUT=>15, CURLOPT_FAILONERROR=>true, CURLOPT_FTP_RESPONSE_TIMEOUT=>8, CURLOPT_FTP_USE_EPSV=>false, CURLOPT_PROXY=>'', CURLOPT_USERPWD=>'anonymous:']);
+        $ok = @curl_exec($ch); $err = curl_error($ch); $size = (int)curl_getinfo($ch, defined('CURLINFO_SIZE_DOWNLOAD_T') ? CURLINFO_SIZE_DOWNLOAD_T : CURLINFO_SIZE_DOWNLOAD); curl_close($ch); fclose($fp);
+        if (!$ok || !is_file($dest) || filesize($dest) < 16384 || ($size > 0 && $size !== filesize($dest))) { @unlink($dest); return 'No se pudo leer app.db por FTP en 15 segundos: ' . ($err ?: 'archivo incompleto o demasiado pequeño.'); }
+        return true;
+    }
+    if (function_exists('ftp_connect') && ghm_ftp_download($host,(int)$port,APPDB_REMOTE,$dest,15) && is_file($dest) && filesize($dest)>=16384) return true;
+    @unlink($dest);
+    return 'No hay un cliente FTP disponible o la lectura de app.db superó el límite de 15 segundos.';
 }
 function oa_upload($host, $port, $src) {
     if(function_exists('ftp_connect'))return ghm_ftp_put($host,(int)$port,APPDB_REMOTE,$src,false,120)?true:'La PS4 rechazó la subida de app.db por FTP nativo.';
@@ -109,11 +117,13 @@ function oa_profile_folder($table) {
 function oa_profile_name($host, $port, $table) {
     $folder = oa_profile_folder($table);
     if ($folder === false) return 'Perfil local sin nombre';
-    if(function_exists('ftp_connect')){$raw=ghm_ftp_get($host,(int)$port,'/user/home/'.$folder.'/username.dat',10);if($raw===false)return 'Perfil local sin nombre';$nul=strpos($raw,"\0");if($nul!==false)$raw=substr($raw,0,$nul);$name=trim(preg_replace('/[\x00-\x1f\x7f]/','',$raw)??'');return $name!==''&&preg_match('//u',$name)?(function_exists('mb_substr')?mb_substr($name,0,64,'UTF-8'):substr($name,0,64)):'Perfil local sin nombre';}
-    $ch = curl_init(oa_ftp_url($host, $port, '/user/home/' . $folder . '/username.dat'));
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_CONNECTTIMEOUT=>4, CURLOPT_TIMEOUT=>8, CURLOPT_FTP_RESPONSE_TIMEOUT=>5, CURLOPT_FTP_USE_EPSV=>false]);
-    $raw = curl_exec($ch);
-    curl_close($ch);
+    $raw = false;
+    if (function_exists('curl_init')) {
+        $ch = @curl_init(oa_ftp_url($host, $port, '/user/home/' . $folder . '/username.dat'));
+        if ($ch) { @curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_CONNECTTIMEOUT=>3, CURLOPT_TIMEOUT=>6, CURLOPT_FTP_RESPONSE_TIMEOUT=>4, CURLOPT_FTP_USE_EPSV=>false, CURLOPT_PROXY=>'', CURLOPT_USERPWD=>'anonymous:']); $raw = @curl_exec($ch); curl_close($ch); }
+    } elseif (function_exists('ftp_connect')) {
+        $raw = ghm_ftp_get($host,(int)$port,'/user/home/'.$folder.'/username.dat',6);
+    }
     if ($raw === false) return 'Perfil local sin nombre';
     $raw = (string)$raw;
     $nul = strpos($raw, "\0");
@@ -209,17 +219,30 @@ foreach (array_unique($deleteFolders) as $folderId) {
     if (!$found['ok'] || empty($found['data'][0])) { @unlink($db); oa_reply(['status'=>'error','message'=>'Una de las carpetas seleccionadas ya no existe. No se aplicaron cambios.'],404); }
     $deletedFolderDetails[]=['id'=>$folderId,'name'=>(string)($found['data'][0]['titleName']??$folderId),'movedApps'=>(int)($found['data'][0]['movedApps']??0)];
 }
-$sql="BEGIN IMMEDIATE;\n"; $folderChanged=$repairFolders || count($deletedFolderDetails)>0;
+$newFolders=$changes['newFolders']??[];
+if (!is_array($newFolders) || count($newFolders)>50) { @unlink($db); oa_reply(['status'=>'error','message'=>'La lista de carpetas nuevas no es válida.'],400); }
+if (!empty($changes['newFolder'])) $newFolders[]=['clientId'=>'draft-legacy','name'=>(string)$changes['newFolder']];
+$folderMap=[]; $createdFolders=[];
+if ($newFolders) {
+    $max=oa_sqlite($db,"SELECT COALESCE(MAX(CAST(titleId AS INTEGER)),0) AS max_id FROM $table WHERE titleId GLOB '[0-9]*';");
+    if (!$max['ok']) { @unlink($db); oa_reply(['status'=>'error','message'=>'No se pudo reservar un identificador para las nuevas carpetas.'],422); }
+    $nextId=(int)($max['data'][0]['max_id']??0)+1;
+    foreach ($newFolders as $newFolderItem) {
+        if (!is_array($newFolderItem)) { @unlink($db); oa_reply(['status'=>'error','message'=>'Una carpeta nueva no tiene el formato esperado.'],400); }
+        $clientId=(string)($newFolderItem['clientId']??''); $name=trim((string)($newFolderItem['name']??''));
+        if (!preg_match('/^draft-[a-z0-9-]{1,40}$/',$clientId) || isset($folderMap[$clientId]) || $name==='' || mb_strlen($name)>24 || preg_match('/[|\x00-\x1F\x7F]/u',$name)) { @unlink($db); oa_reply(['status'=>'error','message'=>'Nombre o identificador de carpeta nueva no válido.'],400); }
+        if ($nextId>999999999) { @unlink($db); oa_reply(['status'=>'error','message'=>'No quedan identificadores libres para crear otra carpeta.'],409); }
+        $realId=str_pad((string)$nextId++,9,'0',STR_PAD_LEFT); $folderMap[$clientId]=$realId;
+        $createdFolders[]=['clientId'=>$clientId,'id'=>$realId,'name'=>$name];
+    }
+}
+$sql="BEGIN IMMEDIATE;\n"; $folderChanged=$repairFolders || count($deletedFolderDetails)>0 || count($createdFolders)>0;
 foreach (($changes['visibility']??[]) as $item) {
     if (!is_array($item) || !preg_match('/^[A-Za-z0-9_-]{1,32}$/',(string)($item['id']??'')) || !in_array($item['visible']??null,[0,1],true)) { @unlink($db); oa_reply(['status'=>'error','message'=>'Cambio de visibilidad inválido.'],400); }
     $sql .= "UPDATE $table SET visible=".(int)$item['visible']." WHERE titleId=".oa_sql($item['id'])." AND COALESCE(folderType,0)<>1 AND (COALESCE(contentId,'')<>'' OR COALESCE(metaDataPath,'')<>'');\n";
 }
-$newFolder=trim((string)($changes['newFolder']??''));
-if ($newFolder!=='') {
-    if (mb_strlen($newFolder)>24 || preg_match('/[|\x00-\x1F\x7F]/u',$newFolder)) { @unlink($db); oa_reply(['status'=>'error','message'=>'Usa un nombre de hasta 24 caracteres, sin barras verticales ni controles.'],400); }
-    $sql .= "INSERT INTO $table (titleId,titleName,folderInfo,visible,sortPriority,lastAccessIndex,folderType,pathInfo,dispLocation,canRemove,contentType,pathInfo2,presentBoxStatus,entitlement) SELECT printf('%09d',COALESCE(MAX(CAST(titleId AS INTEGER)),0)+1),".oa_sql($newFolder).",'{\"titleId\":\"\",\"index\":0}',1,100,COALESCE(MAX(lastAccessIndex),0)+1,1,0,5,1,0,0,0,0 FROM $table WHERE titleId GLOB '[0-9]*';\n";
-    $sql .= "SELECT titleId AS created_folder FROM $table WHERE folderType=1 AND titleName=".oa_sql($newFolder)." ORDER BY CAST(titleId AS INTEGER) DESC LIMIT 1;\n";
-    $folderChanged=true;
+foreach ($createdFolders as $created) {
+    $sql .= "INSERT INTO $table (titleId,titleName,folderInfo,visible,sortPriority,lastAccessIndex,folderType,pathInfo,dispLocation,canRemove,contentType,pathInfo2,presentBoxStatus,entitlement,parentFolderId,positionInFolder) VALUES (".oa_sql($created['id']).','.oa_sql($created['name']).",'{\"titleId\":\"\",\"index\":0}',1,100,COALESCE((SELECT MAX(lastAccessIndex) FROM $table),0)+1,1,0,5,1,0,0,0,0,NULL,NULL);\n";
 }
 foreach ($deletedFolderDetails as $folder) {
     $id=$folder['id'];
@@ -228,12 +251,17 @@ foreach ($deletedFolderDetails as $folder) {
 }
 $assignments=$changes['assignments']??[];
 if (!is_array($assignments) || count($assignments)>300) { @unlink($db); oa_reply(['status'=>'error','message'=>'Lista de aplicaciones inválida.'],400); }
+$assignedDrafts=[];
+foreach ($assignments as $item) if (is_array($item) && isset($folderMap[(string)($item['folder']??'')])) $assignedDrafts[(string)$item['folder']]=true;
+foreach ($folderMap as $clientId=>$realId) if (empty($assignedDrafts[$clientId])) { @unlink($db); oa_reply(['status'=>'error','message'=>'Cada carpeta nueva debe incluir al menos una app. No se aplicó ningún cambio.'],400); }
 foreach ($assignments as $item) {
     $id=(string)($item['id']??''); $folder=(string)($item['folder']??'');
+    $isNewFolder=isset($folderMap[$folder]);
+    if ($isNewFolder) $folder=$folderMap[$folder];
     if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/',$id) || ($folder!=='' && !preg_match('/^[0-9]{9}$/',$folder))) { @unlink($db); oa_reply(['status'=>'error','message'=>'Asignación de carpeta inválida.'],400); }
     $appExists=oa_sqlite($db,"SELECT 1 AS ok FROM $table WHERE titleId=".oa_sql($id)." AND COALESCE(folderType,0)<>1 AND (COALESCE(contentId,'')<>'' OR COALESCE(metaDataPath,'')<>'') LIMIT 1;");
     if (!$appExists['ok'] || empty($appExists['data'][0])) { @unlink($db); oa_reply(['status'=>'error','message'=>'Una app seleccionada ya no existe en app.db. No se aplicaron cambios.'],404); }
-    if ($folder!=='') {
+    if ($folder!=='' && !$isNewFolder) {
         $folderExists=oa_sqlite($db,"SELECT 1 AS ok FROM $table WHERE titleId=".oa_sql($folder)." AND folderType=1 LIMIT 1;");
         if (!$folderExists['ok'] || empty($folderExists['data'][0])) { @unlink($db); oa_reply(['status'=>'error','message'=>'La carpeta seleccionada ya no existe. No se aplicaron cambios.'],404); }
     }
@@ -259,4 +287,4 @@ if ($put!==true) {
     oa_reply(['status'=>'error','message'=>$put . ($restore===true?' Se restauró automáticamente la copia previa.':' No se pudo confirmar la restauración automática; conserva el respaldo local para recuperarlo.')],502);
 }
 @unlink($db);
-oa_reply(['status'=>'success','message'=>'Cambios aplicados y app.db verificada por FTP.','backup'=>basename($backup),'deletedFolders'=>$deletedFolderDetails]);
+oa_reply(['status'=>'success','message'=>'Cambios aplicados y app.db verificada por FTP.','backup'=>basename($backup),'deletedFolders'=>$deletedFolderDetails,'createdFolders'=>$createdFolders]);
